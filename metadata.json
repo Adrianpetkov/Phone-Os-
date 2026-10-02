@@ -1,0 +1,6 @@
+{
+  "name": "Osos OS",
+  "description": "Уникална мобилна операционна система с чисто собствено супербързо ядро от ososgroup, файлова система, камера, редактор на изображения и видео разговори.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
