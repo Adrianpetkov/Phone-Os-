@@ -213,23 +213,23 @@ fun OsosBootScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Explicit notification: No real Android, pure custom system!
+                // Explicit notification: Drift 1.0 Engine, Zero Android!
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF141A24))
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "Няма реален Android • 100% Собствено Ядро",
+                            text = "Drift 1.0 Engine • 100% Собствено Ядро",
                             color = OsosCyan,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "No Android runtime • Pure Osos Native MicroKernel",
+                            text = "Osos V2.3 Liquid Origin • Zero Android • 0% AI",
                             color = Color(0xFF9E9E9E),
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,

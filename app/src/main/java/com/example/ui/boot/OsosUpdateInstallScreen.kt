@@ -55,6 +55,7 @@ fun OsosUpdateInstallScreen(
     progress: Float,
     remainingSeconds: Int,
     statusText: String,
+    packageTitle: String = "Osos V2.0 Cyber Glass Beta",
     onTurboAccelerate: () -> Unit
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "update_anim")
@@ -117,10 +118,11 @@ fun OsosUpdateInstallScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Пакет: Osos 1.1.0 Phoenix Shield • By: ososgroup",
-                    color = OsosCyan,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
+                    text = "Пакет: $packageTitle • By: ososgroup",
+                    color = Color(0xFF818CF8),
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
                 )
             }
 

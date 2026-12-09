@@ -2,6 +2,13 @@ package com.example.fs
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.net.Uri
 import com.example.model.OsFile
 import java.io.File
 import java.io.FileOutputStream
@@ -15,6 +22,7 @@ class OsosFileSystemManager(private val context: Context) {
 
     init {
         seedFileSystemIfNeeded()
+        seedDefaultPicturesIfNeeded()
     }
 
     private fun seedFileSystemIfNeeded() {
@@ -80,6 +88,115 @@ class OsosFileSystemManager(private val context: Context) {
             File(dlDir, "osos_kernel_patch_1.0.5.bin").writeText(
                 "OSOS_SIGNATURE_OK: ososgroup verified microkernel binary block"
             )
+        }
+    }
+
+    private fun seedDefaultPicturesIfNeeded() {
+        try {
+            val picDir = File(rootDir, "pictures").apply { mkdirs() }
+            val existing = picDir.listFiles()?.filter { it.extension.lowercase() in listOf("jpg", "jpeg", "png", "webp") }
+            if (existing.isNullOrEmpty()) {
+                // 1. Витоша Залез
+                val v1 = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888)
+                Canvas(v1).apply {
+                    val bg = Paint().apply {
+                        shader = LinearGradient(
+                            0f, 0f, 0f, 600f,
+                            intArrayOf(Color.rgb(255, 94, 98), Color.rgb(255, 153, 102), Color.rgb(44, 62, 80)),
+                            floatArrayOf(0f, 0.5f, 1f),
+                            Shader.TileMode.CLAMP
+                        )
+                    }
+                    drawRect(0f, 0f, 800f, 600f, bg)
+                    val textP = Paint().apply {
+                        color = Color.WHITE
+                        textSize = 34f
+                        isAntiAlias = true
+                        setShadowLayer(6f, 2f, 2f, Color.BLACK)
+                    }
+                    drawText("Витоша • Златен Залез", 50f, 520f, textP)
+                    val subP = Paint().apply {
+                        color = Color.rgb(226, 232, 240)
+                        textSize = 20f
+                        isAntiAlias = true
+                    }
+                    drawText("София, България • Osos Camera Ultra", 50f, 560f, subP)
+                }
+                saveBitmap("/root/pictures", "Витоша_Залез.jpg", v1)
+
+                // 2. София Нощем
+                val v2 = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888)
+                Canvas(v2).apply {
+                    val bg = Paint().apply {
+                        shader = LinearGradient(
+                            0f, 0f, 800f, 600f,
+                            intArrayOf(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), Color.rgb(2, 6, 23)),
+                            floatArrayOf(0f, 0.6f, 1f),
+                            Shader.TileMode.CLAMP
+                        )
+                    }
+                    drawRect(0f, 0f, 800f, 600f, bg)
+                    val cyanP = Paint().apply {
+                        color = Color.rgb(0, 229, 255)
+                        textSize = 34f
+                        isAntiAlias = true
+                        setShadowLayer(8f, 1f, 1f, Color.rgb(0, 150, 180))
+                    }
+                    drawText("София Нощем • Градски Светлини", 50f, 520f, cyanP)
+                    val subP = Paint().apply {
+                        color = Color.rgb(148, 163, 184)
+                        textSize = 20f
+                        isAntiAlias = true
+                    }
+                    drawText("България (UTC+2/UTC+3) • By: ososgroup", 50f, 560f, subP)
+                }
+                saveBitmap("/root/pictures", "София_Нощем.jpg", v2)
+
+                // 3. Osos Cyberpunk Vision
+                val v3 = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888)
+                Canvas(v3).apply {
+                    val bg = Paint().apply {
+                        shader = LinearGradient(
+                            0f, 0f, 800f, 0f,
+                            intArrayOf(Color.rgb(13, 148, 136), Color.rgb(5, 150, 105), Color.rgb(15, 23, 42)),
+                            null,
+                            Shader.TileMode.CLAMP
+                        )
+                    }
+                    drawRect(0f, 0f, 800f, 600f, bg)
+                    val titleP = Paint().apply {
+                        color = Color.WHITE
+                        textSize = 36f
+                        isAntiAlias = true
+                        setShadowLayer(8f, 2f, 2f, Color.BLACK)
+                    }
+                    drawText("Osos Phoenix Shield • MicroKernel", 50f, 510f, titleP)
+                    val subP = Paint().apply {
+                        color = Color.rgb(0, 255, 180)
+                        textSize = 20f
+                        isAntiAlias = true
+                    }
+                    drawText("Оригинален AMOLED тапет • 100% Native", 50f, 555f, subP)
+                }
+                saveBitmap("/root/pictures", "Osos_Cyberpunk.jpg", v3)
+            }
+        } catch (e: Exception) {
+            // Seeding failed gracefully
+        }
+    }
+
+    fun importImageFromUri(uri: Uri): OsFile? {
+        return try {
+            val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+            val bitmap = BitmapFactory.decodeStream(inputStream)
+            inputStream.close()
+            if (bitmap != null) {
+                val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+                val name = "PHONE_IMG_$timeStamp.jpg"
+                saveBitmap("/root/pictures", name, bitmap)
+            } else null
+        } catch (e: Exception) {
+            null
         }
     }
 

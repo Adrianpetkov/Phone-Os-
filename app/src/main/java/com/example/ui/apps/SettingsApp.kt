@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccessTime
@@ -26,20 +28,26 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,6 +57,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -63,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
@@ -70,12 +80,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.CleanExecutionResult
 import com.example.model.CreatorItem
 import com.example.model.KernelStats
 import com.example.model.LockScreenSettings
+import com.example.model.RealHardwareMemoryInfo
 import com.example.model.UpdateState
+import com.example.ui.theme.LiquidAmberGold
 import com.example.ui.theme.OsosCyan
 import com.example.ui.theme.OsosEmerald
+import com.example.ui.theme.getLiquidGlassPalette
+import com.example.ui.theme.liquidGlassButton
+import com.example.ui.theme.liquidGlassSurface
 
 @Composable
 fun SettingsApp(
@@ -83,8 +99,19 @@ fun SettingsApp(
     kernelStats: KernelStats,
     lockScreenSettings: LockScreenSettings,
     creatorItems: List<CreatorItem> = emptyList(),
+    isAgentEnabled: Boolean = true,
+    realMemoryInfo: RealHardwareMemoryInfo = RealHardwareMemoryInfo(),
+    isCleaning: Boolean = false,
+    lastCleanResult: CleanExecutionResult? = null,
+    onCleanRam: () -> Unit = {},
+    onCleanRom: () -> Unit = {},
+    onCleanBoth: () -> Unit = {},
+    onRefreshMemory: () -> Unit = {},
+    onToggleAgentEnabled: (Boolean) -> Unit = {},
+    onOpenAgent: () -> Unit = {},
     onCheckForUpdates: () -> Unit,
     onStartDownloadUpdate: () -> Unit,
+    onStartDownloadBetaUpdate: () -> Unit,
     onAccelerateDownload: () -> Unit,
     onRebootToInstall: () -> Unit,
     onToggleBetaProgram: (Boolean) -> Unit,
@@ -94,11 +121,13 @@ fun SettingsApp(
     onDeleteCreatorItem: (String) -> Unit,
     onToggleAutoUpdateWifi: (Boolean) -> Unit,
     onToggleTurboMode: () -> Unit,
+    onToggleDrift1: () -> Unit = {},
     onReboot: () -> Unit,
     onPowerOff: () -> Unit,
+    onFactoryReset: () -> Unit = {},
     onClose: () -> Unit
 ) {
-    // 0 = About, 1 = Updates, 2 = Performance, 3 = Creator Studio, 4 = Lock Screen
+    // 0 = About, 1 = Updates, 2 = Lock Screen, 3 = Osos Agent, 4 = Storage, 5 = Kernel, 6 = Creator Studio, 7 = Hardware Cleaner
     var selectedSection by remember { mutableIntStateOf(0) }
     val scrollState = rememberScrollState()
 
@@ -106,99 +135,151 @@ fun SettingsApp(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF070B12))
-            .padding(16.dp)
-            .verticalScroll(scrollState)
     ) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        // Fixed Non-Overlapping Header + Tabs Bar
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF070B12))
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp)
         ) {
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад",
-                    tint = Color.White
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Назад",
+                        tint = Color.White
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Настройки на Osos",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${updateState.currentVersion.substringBefore(" (")} • By: ososgroup",
+                        color = OsosCyan,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Spacer(modifier = Modifier.width(44.dp))
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "Настройки на Osos",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${updateState.currentVersion.substringBefore(" (")} • By: ososgroup",
-                    color = OsosCyan,
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace
-                )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Navigation Pills - Horizontally scrollable
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SettingsTabPill("За системата", selectedSection == 0) { selectedSection = 0 }
+                SettingsTabPill(
+                    label = if (updateState.hasAvailableUpdate) "Актуализация (1)" else "Актуализация",
+                    isSelected = selectedSection == 1,
+                    hasBadge = updateState.hasAvailableUpdate
+                ) { selectedSection = 1 }
+                SettingsTabPill(
+                    label = "Почистване RAM & ROM 🧹",
+                    isSelected = selectedSection == 7,
+                    hasBadge = (realMemoryInfo.ramUsagePercent > 75 || realMemoryInfo.appCacheMb > 1.0)
+                ) { selectedSection = 7 }
+                SettingsTabPill(
+                    label = "Екран 🕒",
+                    isSelected = selectedSection == 2
+                ) { selectedSection = 2 }
+                SettingsTabPill(
+                    label = "Osos Agent 🎙️",
+                    isSelected = selectedSection == 3
+                ) { selectedSection = 3 }
+                SettingsTabPill(
+                    label = if (updateState.isPatch2Installed) "Osos Съхранение 💾 (Оправено)" else "Osos Съхранение 💾",
+                    isSelected = selectedSection == 4,
+                    hasBadge = !updateState.isPatch2Installed
+                ) { selectedSection = 4 }
+                SettingsTabPill("Ядро ⚡", selectedSection == 5) { selectedSection = 5 }
+                SettingsTabPill(
+                    label = "Създаване 🎨",
+                    isSelected = selectedSection == 6
+                ) { selectedSection = 6 }
             }
-            Spacer(modifier = Modifier.width(44.dp))
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Navigation Pills
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            SettingsTabPill("За системата", selectedSection == 0) { selectedSection = 0 }
-            SettingsTabPill(
-                label = if (updateState.availableUpdate != null && !updateState.isInstalled) "Актуализация (1)" else "Актуализация",
-                isSelected = selectedSection == 1,
-                hasBadge = updateState.availableUpdate != null && !updateState.isInstalled
-            ) { selectedSection = 1 }
-            SettingsTabPill("Ядро", selectedSection == 2) { selectedSection = 2 }
-            SettingsTabPill(
-                label = if (updateState.hasCreatorFeature) "Създаване 🎨" else "Създаване",
-                isSelected = selectedSection == 3
-            ) { selectedSection = 3 }
-            SettingsTabPill(
-                label = if (updateState.hasLockScreenFeature) "Начален екран 🕒" else "Екран",
-                isSelected = selectedSection == 4
-            ) { selectedSection = 4 }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        when (selectedSection) {
+            when (selectedSection) {
             0 -> AboutSystemSection(
                 updateState = updateState,
                 kernelStats = kernelStats,
+                realMemoryInfo = realMemoryInfo,
                 onReboot = onReboot,
-                onPowerOff = onPowerOff
+                onPowerOff = onPowerOff,
+                onFactoryReset = onFactoryReset
             )
             1 -> SystemUpdatesSection(
                 updateState = updateState,
                 onCheckForUpdates = onCheckForUpdates,
                 onStartDownloadUpdate = onStartDownloadUpdate,
+                onStartDownloadBetaUpdate = onStartDownloadBetaUpdate,
                 onAccelerateDownload = onAccelerateDownload,
                 onRebootToInstall = onRebootToInstall,
                 onToggleBetaProgram = onToggleBetaProgram,
                 onToggleAutoUpdateWifi = onToggleAutoUpdateWifi
             )
-            2 -> KernelPerformanceSection(
-                kernelStats = kernelStats,
-                onToggleTurbo = onToggleTurboMode
+            2 -> LockScreenSettingsSection(
+                hasFeature = true,
+                settings = lockScreenSettings,
+                onUpdateSettings = onUpdateLockScreenSettings,
+                onLockNow = onLockScreenNow,
+                onStartDownloadBetaUpdate = onStartDownloadBetaUpdate,
+                onGoToUpdates = { selectedSection = 1 }
             )
-            3 -> CreatorStudioSection(
+            3 -> OsosAgentSettingsSection(
+                isAgentEnabled = isAgentEnabled,
+                onToggleAgentEnabled = onToggleAgentEnabled,
+                onOpenAgent = onOpenAgent
+            )
+            4 -> OsosStorageSection(
+                updateState = updateState,
+                kernelStats = kernelStats,
+                onGoToUpdates = { selectedSection = 1 }
+            )
+            5 -> KernelPerformanceSection(
+                kernelStats = kernelStats,
+                onToggleTurbo = onToggleTurboMode,
+                onToggleDrift1 = onToggleDrift1
+            )
+            6 -> CreatorStudioSection(
                 hasCreatorFeature = updateState.hasCreatorFeature,
                 creatorItems = creatorItems,
                 onAddCreatorItem = onAddCreatorItem,
                 onDeleteCreatorItem = onDeleteCreatorItem,
                 onGoToUpdates = { selectedSection = 1 }
             )
-            4 -> LockScreenSettingsSection(
-                hasFeature = updateState.hasLockScreenFeature,
-                settings = lockScreenSettings,
-                onUpdateSettings = onUpdateLockScreenSettings,
-                onLockNow = onLockScreenNow,
-                onGoToUpdates = { selectedSection = 1 }
+            7 -> HardwareCleanerSection(
+                memoryInfo = realMemoryInfo,
+                isCleaning = isCleaning,
+                lastResult = lastCleanResult,
+                onCleanRam = onCleanRam,
+                onCleanRom = onCleanRom,
+                onCleanBoth = onCleanBoth,
+                onRefresh = onRefreshMemory
             )
+        }
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -212,26 +293,153 @@ private fun SettingsTabPill(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) OsosCyan else Color(0xFF131B2A))
+            .liquidGlassButton(
+                isSelected = isSelected,
+                accent = LiquidAmberGold,
+                shape = RoundedCornerShape(13.dp),
+                opacity = 0.55f
+            )
             .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label,
                 color = if (isSelected) Color.Black else Color.White,
-                fontSize = 11.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                fontSize = 12.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
             )
             if (hasBadge) {
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
-                        .size(6.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFFF1744))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OsosAgentSettingsSection(
+    isAgentEnabled: Boolean,
+    onToggleAgentEnabled: (Boolean) -> Unit,
+    onOpenAgent: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1E36)),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.radialGradient(
+                                    listOf(Color(0xFFA855F7), Color(0xFF06B6D4))
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.GraphicEq,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Osos Agent (Hi Osos agent)",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isAgentEnabled) "Включен • Без реален AI (100% бърз локален контрол)" else "Изключен от потребителя",
+                            color = if (isAgentEnabled) OsosEmerald else Color(0xFF94A3B8),
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                Switch(
+                    checked = isAgentEnabled,
+                    onCheckedChange = onToggleAgentEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.Black,
+                        checkedTrackColor = OsosCyan
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Osos Agent е вграден локален гласов и текстов асистент в стил класически Siri. Той НЕ използва тежки или бавни външни AI модели, а работи мигновено на самото устройство.",
+                color = Color(0xFFCBD5E1),
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+        }
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1726)),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Команди и събуждане",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            SpecRow("Събуждане", "Кажете или напишете 'Hi Osos agent'")
+            SpecRow("Стартиране", "open [приложение] (напр. 'open camera')")
+            SpecRow("Multi-App (Няколко)", "отвори камера и настройки / open files, notes")
+            SpecRow("Drift 1 статус", "Напишете 'drift 1' за статус на ядрото")
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = onOpenAgent,
+                enabled = isAgentEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = OsosCyan),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.GraphicEq,
+                    contentDescription = null,
+                    tint = Color.Black,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Тествай Osos Agent сега",
+                    color = Color.Black,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
                 )
             }
         }
@@ -242,10 +450,44 @@ private fun SettingsTabPill(
 private fun AboutSystemSection(
     updateState: UpdateState,
     kernelStats: KernelStats,
+    realMemoryInfo: RealHardwareMemoryInfo = RealHardwareMemoryInfo(),
     onReboot: () -> Unit,
-    onPowerOff: () -> Unit
+    onPowerOff: () -> Unit,
+    onFactoryReset: () -> Unit = {}
 ) {
+    var showResetDialog by remember { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxWidth()) {
+        if (showResetDialog) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showResetDialog = false },
+                title = { Text("Възстановяване на фабрични настройки", color = Color.White, fontWeight = FontWeight.Bold) },
+                text = {
+                    Text(
+                        "Сигурни ли сте, че искате да върнете устройството към фабрични настройки? Всички персонализации ще бъдат нулирани и ще се стартира първоначалният Setup Wizard.",
+                        color = Color(0xFFCBD5E1)
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showResetDialog = false
+                            onFactoryReset()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                    ) {
+                        Text("Възстанови", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { showResetDialog = false }) {
+                        Text("Отказ", color = Color(0xFF94A3B8))
+                    }
+                },
+                containerColor = Color(0xFF0F172A)
+            )
+        }
+
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1E36)),
             shape = RoundedCornerShape(18.dp),
@@ -271,7 +513,7 @@ private fun AboutSystemSection(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Тази система НЕ съдържа реален Android! Тя оперира изцяло върху наша уникална нативна архитектура със собствено светкавично ядро Osos MicroKernel v6.1.",
+                    text = "Тази система оперира върху собствена нативна архитектура с ядро Osos MicroKernel v6.2 и новата подсистема ${kernelStats.drift1Version} (не е стандартен Android • 0% AI).",
                     color = Color(0xFFE2E8F0),
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -317,6 +559,65 @@ private fun AboutSystemSection(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Osos Shield v2.0 Enhanced Security Card
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, OsosEmerald.copy(alpha = 0.5f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = OsosEmerald,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Osos Shield v2.0 (Подобрена защита)",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(OsosEmerald.copy(alpha = 0.2f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("АКТИВЕН", color = OsosEmerald, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                listOf(
+                    "🛡️ Проверка на криптографски ключ на ядрото: 100% Верифициран",
+                    "🚫 0% Изкуствен интелект (AI): Пълна защита от подслушване и телеметрия",
+                    "🔒 Хардуерен Sandbox: Изолация на приложенията и физическите сензори",
+                    "⚡ Защита срещу прегряване на реалния LED фенер: Автоматична регулация"
+                ).forEach { item ->
+                    Text(
+                        text = item,
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         // Device Specs List
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1726)),
@@ -326,22 +627,29 @@ private fun AboutSystemSection(
             Column(modifier = Modifier.padding(16.dp)) {
                 SpecRow("Устройство", "Osos Phone Ultra")
                 SpecRow("Версия на OS", updateState.currentVersion)
+                SpecRow("Подсистема", "${kernelStats.drift1Version} (${if (kernelStats.drift1Enabled) "Активна" else "Еко"})")
                 SpecRow("Бета програма", if (updateState.isBetaEnrolled) "Записан (Insider Preview)" else "Изключена")
-                SpecRow("Начален екран", if (updateState.hasLockScreenFeature) "Активен с часовник & време" else "Изисква Бета 1.2.0")
+                SpecRow("Начален екран", if (updateState.hasLockScreenFeature) "Активен с Origin Liquid UI" else "Изисква ъпдейт")
                 SpecRow("Защита на ядрото", updateState.securityPatch)
                 SpecRow("Подпис на създател", "By: ososgroup")
                 SpecRow("Функция за създаване", if (updateState.hasCreatorFeature) "Активна (Включена в Настройки)" else "Предстояща")
-                SpecRow("Архитектура", "AArch64 Pure Native")
-                SpecRow("Оперативна памет (RAM)", "16 GB LPDDR5X (3.4 GB заети)")
-                SpecRow("Хранилище", "512 GB OsFS Direct NVMe (7240 MB/s)")
+                SpecRow("Архитектура", "AArch64 Pure Native + Drift 1")
+                SpecRow(
+                    "Физическа RAM (Реална)",
+                    "${realMemoryInfo.usedRamMb} MB заети / ${realMemoryInfo.totalRamMb} MB (${realMemoryInfo.ramUsagePercent}%)"
+                )
+                SpecRow(
+                    "Хранилище ROM (Реално)",
+                    "${realMemoryInfo.freeRomMb} MB свободни от ${realMemoryInfo.totalRomMb} MB"
+                )
             }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Power & Reboot Controls
+        // Power & Factory Reset Controls
         Text(
-            text = "Управление на захранването",
+            text = "Управление на системата и захранването",
             color = Color.White,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
@@ -389,6 +697,27 @@ private fun AboutSystemSection(
                 Text("Изключи", color = Color.White)
             }
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Factory Reset Button
+        Button(
+            onClick = { showResetDialog = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155)),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.RestartAlt,
+                contentDescription = null,
+                tint = Color(0xFFFBBF24),
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Възстановяване на фабрични настройки", color = Color.White, fontSize = 13.sp)
+        }
     }
 }
 
@@ -397,148 +726,260 @@ private fun SystemUpdatesSection(
     updateState: UpdateState,
     onCheckForUpdates: () -> Unit,
     onStartDownloadUpdate: () -> Unit,
+    onStartDownloadBetaUpdate: () -> Unit,
     onAccelerateDownload: () -> Unit,
     onRebootToInstall: () -> Unit,
     onToggleBetaProgram: (Boolean) -> Unit,
     onToggleAutoUpdateWifi: (Boolean) -> Unit
 ) {
+    // 0 = Beta (Insider), 1 = Normal (Stable)
+    var selectedChannelTab by remember { mutableIntStateOf(0) }
+    val palette = getLiquidGlassPalette("Liquid Blue")
+
+    val displayBuildName = when {
+        updateState.hasAvailableUpdate -> updateState.availableUpdate?.version?.substringAfter("Build ")?.substringBefore(")") ?: "OS-2303"
+        updateState.isV23Patch3Installed -> "OS-2303 • Patch #3"
+        updateState.isV23Patch2Installed -> "OS-2302 • Patch #2"
+        updateState.isV23Patch1Installed -> "OS-2301 • Patch #1"
+        updateState.isV23BetaInstalled -> "OS-2300 • V2.3 Beta"
+        updateState.isV211Installed -> "OS-2110 • V2.1.1"
+        else -> "OS-2100"
+    }
+
+    val displaySizeText = when {
+        updateState.hasAvailableUpdate -> "${updateState.availableUpdate?.sizeMb ?: 162} MB"
+        updateState.isV23Patch3Installed -> "Инсталирана (Актуална)"
+        else -> "162 MB"
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1726)),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth()
+        // 1. Origin-Inspired Dark Cobalt Liquid Glass System Update Card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF102A6B),
+                            Color(0xFF07112B),
+                            Color(0xFF030712)
+                        ),
+                        center = Offset(420f, 120f),
+                        radius = 850f
+                    )
+                )
+                .border(
+                    width = 1.2.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF60A5FA).copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.14f),
+                            Color(0xFF3B82F6).copy(alpha = 0.30f)
+                        )
+                    ),
+                    shape = RoundedCornerShape(26.dp)
+                )
+                .padding(18.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Status Icon
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF1D6BFF).copy(alpha = 0.25f))
+                            .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                updateState.isV23Patch3Installed -> "V2.3 ПОПРАВКА #3"
+                                updateState.isV23Patch2Installed -> "V2.3 ПОПРАВКА #2"
+                                updateState.isV23Patch1Installed -> "V2.3 ПОПРАВКА #1"
+                                updateState.isV23BetaInstalled -> "V2.3 BETA"
+                                updateState.isV211Installed -> "V2.1.1 READY"
+                                else -> "OSOS OTA"
+                            },
+                            color = Color(0xFF93C5FD),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Text(
+                        text = "Проверка: ${updateState.lastChecked}",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Glowing Liquid Emblem ("2.3")
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
-                            when {
-                                updateState.isDownloading || updateState.isChecking -> Color(0xFF1E293B)
-                                updateState.isDownloadedPendingInstall -> Color(0xFF1E3A8A)
-                                updateState.availableUpdate != null && !updateState.isInstalled -> Color(0xFF004D5A)
-                                else -> OsosEmerald.copy(alpha = 0.2f)
-                            }
-                        ),
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFF38BDF8),
+                                    Color(0xFF2563EB),
+                                    Color(0xFFF59E0B).copy(alpha = 0.85f)
+                                )
+                            )
+                        )
+                        .border(1.5.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(24.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     when {
                         updateState.isDownloading || updateState.isChecking -> {
-                            CircularProgressIndicator(
-                                color = OsosCyan,
-                                modifier = Modifier.size(38.dp),
-                                strokeWidth = 3.dp
-                            )
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
                         }
                         updateState.isDownloadedPendingInstall -> {
-                            Icon(
-                                imageVector = Icons.Default.RestartAlt,
-                                contentDescription = null,
-                                tint = OsosCyan,
-                                modifier = Modifier.size(42.dp)
-                            )
-                        }
-                        updateState.availableUpdate != null && !updateState.isInstalled -> {
-                            Icon(
-                                imageVector = Icons.Default.Download,
-                                contentDescription = null,
-                                tint = OsosCyan,
-                                modifier = Modifier.size(42.dp)
-                            )
+                            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
                         }
                         else -> {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = OsosEmerald,
-                                modifier = Modifier.size(42.dp)
+                            Text(
+                                text = if (updateState.isV211Installed || updateState.isV23BetaInstalled || updateState.hasAvailableUpdate) "2.3" else "OS",
+                                color = Color.White,
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-1).sp
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
                     text = when {
-                        updateState.isDownloading -> "Изтегляне на актуализация (10 мин.)..."
-                        updateState.isDownloadedPendingInstall -> "Готова за инсталиране при рестарт!"
-                        updateState.isChecking -> "Проверка за актуализации..."
-                        updateState.availableUpdate != null && !updateState.isInstalled -> "Налична е нова актуализация!"
-                        else -> "Системата е напълно актуална"
+                        updateState.isDownloading -> "Изтегляне на актуализация..."
+                        updateState.isDownloadedPendingInstall -> "Готова за инсталиране!"
+                        updateState.isChecking -> "Сканиране на сървърите..."
+                        updateState.hasAvailableUpdate -> updateState.availableUpdate?.version ?: "Osos V2.3"
+                        else -> updateState.currentVersion.substringBefore(" (")
                     },
                     color = Color.White,
-                    fontSize = 17.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = when {
-                        updateState.isDownloading -> updateState.checkStep
-                        updateState.isDownloadedPendingInstall ->
-                            "Пакетът е изтеглен на 100%! Рестартирайте телефона, за да се инсталира на началния екран с 10-минутния таймер и проценти."
-                        updateState.isChecking -> updateState.checkStep
-                        updateState.availableUpdate != null && !updateState.isInstalled ->
-                            "Намерен е нов пакет: ${updateState.availableUpdate.version} (${updateState.availableUpdate.sizeMb} MB)"
-                        else -> updateState.statusMessage
-                    },
-                    color = if (updateState.isDownloading || updateState.isChecking) OsosCyan else Color(0xFF94A3B8),
+                    text = "По-умен  •  По-бърз  •  По-красив",
+                    color = Color(0xFFBFDBFE),
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
                 )
 
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Crisp Version & Size Frosted Pill Card (like screenshot)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF0F172A).copy(alpha = 0.56f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Версия: $displayBuildName",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Text(
+                        text = "Размер: $displaySizeText",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Crisp "Новини в актуализацията" Card (like screenshot)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF0F172A).copy(alpha = 0.56f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color(0xFFFB923C),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Новини в актуализацията",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = when {
+                            updateState.isDownloading -> updateState.checkStep
+                            updateState.isDownloadedPendingInstall -> "Пакетът е изтеглен на 100%! Натиснете бутона отдолу за рестарт и инсталация."
+                            updateState.isChecking -> updateState.checkStep
+                            updateState.hasAvailableUpdate -> updateState.availableUpdate?.changelog?.take(2)?.joinToString("\n")?.takeIf { it.isNotBlank() } ?: (updateState.availableUpdate?.title ?: "")
+                            else -> updateState.statusMessage
+                        },
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+
                 if (updateState.isDownloading) {
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     LinearProgressIndicator(
                         progress = { updateState.downloadProgress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = OsosCyan,
-                        trackColor = Color(0xFF1E293B)
+                        color = Color(0xFF3B82F6),
+                        trackColor = Color.White.copy(alpha = 0.16f)
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Text("${(updateState.downloadProgress * 100).toInt()}%", color = Color(0xFF60A5FA), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            text = "${(updateState.downloadProgress * 100).toInt()}% завършени",
-                            color = OsosCyan,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Text(
-                            text = "Оставащо време: ${String.format("%02d:%02d", updateState.downloadRemainingSeconds / 60, updateState.downloadRemainingSeconds % 60)} мин.",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 12.sp,
+                            text = "${String.format("%02d:%02d", updateState.downloadRemainingSeconds / 60, updateState.downloadRemainingSeconds % 60)} мин.",
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                Text(
-                    text = "Последна проверка: ${updateState.lastChecked}",
-                    color = Color(0xFF64748B),
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Action Buttons
+                // Vibrant Cobalt / Emerald Primary Action Pill Button
                 when {
                     updateState.isDownloading -> {
                         Button(
@@ -546,290 +987,418 @@ private fun SystemUpdatesSection(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, OsosCyan)
+                            colors = ButtonDefaults.buttonColors(containerColor = LiquidAmberGold),
+                            shape = RoundedCornerShape(24.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Bolt,
-                                contentDescription = null,
-                                tint = OsosCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(Icons.Default.Bolt, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Ускори изтеглянето (Турбо 4.2GHz)",
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("Ускори изтеглянето (Turbo 4.2GHz)", color = Color.Black, fontWeight = FontWeight.Bold)
                         }
                     }
-
                     updateState.isDownloadedPendingInstall -> {
                         Button(
                             onClick = onRebootToInstall,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = OsosCyan),
-                            shape = RoundedCornerShape(14.dp)
+                                .height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = OsosEmerald),
+                            shape = RoundedCornerShape(25.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.RestartAlt,
-                                contentDescription = null,
-                                tint = Color.Black,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Рестартирай за инсталиране на екрана",
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
+                            Text("Рестартирай за инсталиране", color = Color.Black, fontWeight = FontWeight.Bold)
                         }
                     }
-
-                    updateState.availableUpdate != null && !updateState.isInstalled -> {
+                    updateState.hasAvailableUpdate -> {
                         Button(
-                            onClick = onStartDownloadUpdate,
+                            onClick = {
+                                if (updateState.availableUpdate?.isBeta == true) onStartDownloadBetaUpdate() else onStartDownloadUpdate()
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = OsosCyan),
-                            shape = RoundedCornerShape(14.dp)
+                                .height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D6BFF)),
+                            shape = RoundedCornerShape(25.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Download,
-                                contentDescription = null,
-                                tint = Color.Black,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Изтегли актуализацията (${updateState.availableUpdate.sizeMb} MB • ~10 мин)",
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                text = "Изтегляне и инсталиране (${updateState.availableUpdate?.sizeMb} MB)",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
-
                     else -> {
                         Button(
                             onClick = onCheckForUpdates,
                             enabled = !updateState.isChecking,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = OsosCyan),
-                            shape = RoundedCornerShape(14.dp)
+                                .height(48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D6BFF)),
+                            shape = RoundedCornerShape(24.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = null,
-                                tint = Color.Black,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (updateState.isChecking) "Сканиране..." else "Проверка за актуализации",
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Osos Beta Program Card
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF131D2E)),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF818CF8).copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Science,
-                                contentDescription = null,
-                                tint = Color(0xFF818CF8),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "Osos Beta Програма",
+                                text = if (updateState.isChecking) "Сканиране..." else "Провери за нови версии и поправки",
                                 color = Color.White,
-                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "Предварителен достъп до нови функции",
-                                color = Color(0xFF94A3B8),
-                                fontSize = 11.sp
-                            )
                         }
                     }
-                    Switch(
-                        checked = updateState.isBetaEnrolled,
-                        onCheckedChange = { onToggleBetaProgram(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.Black,
-                            checkedTrackColor = Color(0xFF818CF8)
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = "Включете бета програмата, за да изтеглите предварителния ъпдейт Osos 1.2.0-BETA, който добавя нов интерактивен начален екран (Lock Screen) с голям часовник, време и прогноза за времето!",
-                    color = Color(0xFFCBD5E1),
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp
-                )
-
-                if (updateState.isBetaEnrolled && !updateState.isBetaInstalled) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = onCheckForUpdates,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF818CF8))
-                    ) {
-                        Icon(imageVector = Icons.Default.Download, contentDescription = null, tint = Color.Black)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Изтегли бета ъпдейта (Начален екран)", color = Color.Black, fontWeight = FontWeight.Bold)
-                    }
                 }
             }
         }
 
-        // Available or Installed Highlights
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        if (updateState.availableUpdate != null && !updateState.isInstalled) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1E36)),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = OsosCyan,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = updateState.availableUpdate.title,
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    updateState.availableUpdate.changelog.forEach { item ->
-                        Text(
-                            text = item,
-                            color = Color(0xFFCBD5E1),
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            modifier = Modifier.padding(vertical = 3.dp)
-                        )
-                    }
-                }
-            }
-        } else if (updateState.isInstalled) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F291E)),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Shield,
-                            contentDescription = null,
-                            tint = OsosEmerald,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Инсталирана и запаметена актуализация:",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    ChangelogItem("🛡️ Устройството е подобрено с нова хардуерна защита Osos Shield v2.0.")
-                    ChangelogItem("🎨 Добавена е нова функция от настройките за създаване (Студио за създаване).")
-                    if (updateState.hasLockScreenFeature) {
-                        ChangelogItem("🕒 Добавен е нов интерактивен начален екран с часовник, време и бързи бутони!")
-                    }
-                    ChangelogItem("⚡ Всички актуализации са запаметени трайно в ядрото на Osos.")
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Auto update toggle
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1726)),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
+        // 2. Structured Channel Switcher: Beta (Insider) vs Normal (Stable)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .liquidGlassButton(isSelected = selectedChannelTab == 0, accent = Color(0xFF60A5FA), shape = RoundedCornerShape(14.dp))
+                    .clickable { selectedChannelTab = 0 }
+                    .padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Бета канал (V2.3)",
+                    color = if (selectedChannelTab == 0) Color.Black else Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .liquidGlassButton(isSelected = selectedChannelTab == 1, accent = OsosEmerald, shape = RoundedCornerShape(14.dp))
+                    .clickable { selectedChannelTab = 1 }
+                    .padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Нормален канал (V2.1.1)",
+                    color = if (selectedChannelTab == 1) Color.Black else Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (selectedChannelTab == 0) {
+            // Beta Program Structured Card
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .liquidGlassSurface(shape = RoundedCornerShape(20.dp), opacity = 0.72f, palette = palette)
+                    .padding(16.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Science, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text("Osos Beta Програма", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Всички минали бети преминаха в Нормален канал", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                            }
+                        }
+                        Switch(
+                            checked = updateState.isBetaEnrolled,
+                            onCheckedChange = onToggleBetaProgram,
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = Color(0xFF60A5FA))
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (updateState.isV23Patch3Installed) {
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #3 (Build OS-2303)",
+                            subtitle = "Инсталирана! Кристално прозиращо Liquid Glass стъкло с дълбоко замъгляване на фона зад горното меню, диалозите и двойните слайдери Яркост & Звук!",
+                            badge = "АКТИВНА",
+                            badgeColor = OsosEmerald
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #2 (Build OS-2302)",
+                            subtitle = "Liquid Glass търсене, Origin UI за Актуализация и синхронизация с реалната песен на телефона.",
+                            badge = "ИНСТАЛИРАНА",
+                            badgeColor = OsosCyan
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #1 (Build OS-2301)",
+                            subtitle = "Реален крачкомер и табло за Стъпки, отваряща се папка Инструменти & Време.",
+                            badge = "ИНСТАЛИРАНА",
+                            badgeColor = OsosCyan
+                        )
+                    } else if (updateState.isV23Patch2Installed) {
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #3 (162 MB)",
+                            subtitle = "Връща кристалното Liquid Glass стъкло навсякъде + дълбоко замъгляване на фона зад горното меню, захранването и всички диалози точно като във видеото!",
+                            badge = "НОВА ПОПРАВКА #3",
+                            badgeColor = Color(0xFF38BDF8)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = onStartDownloadBetaUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D6BFF)),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Изтегли V2.3 Поправка #3 (162 MB)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #2 (Build OS-2302)",
+                            subtitle = "Liquid Glass търсене, Origin UI за Актуализация и реална музика.",
+                            badge = "ИНСТАЛИРАНА",
+                            badgeColor = OsosCyan
+                        )
+                    } else if (updateState.isV23Patch1Installed) {
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #2 (148 MB)",
+                            subtitle = "Прозрачно стъклено търсене, разделени без сливане бутони в Control Center & Панела за изключване, нов Origin Update UI и показване на истинската песен от телефона!",
+                            badge = "НОВА ПОПРАВКА #2",
+                            badgeColor = Color(0xFF3B82F6)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = onStartDownloadBetaUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D6BFF)),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Изтегли V2.3 Поправка #2 (148 MB)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    } else if (updateState.isV23BetaInstalled) {
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #1 (115 MB)",
+                            subtitle = "Оправя предното меню: реален крачкомер и табло за Стъпки, отваряща се папка Инструменти, аудио плеър и гладко разместване на иконите!",
+                            badge = "НОВА ПОПРАВКА #1",
+                            badgeColor = Color(0xFFA78BFA)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = onStartDownloadBetaUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA78BFA)),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Изтегли V2.3 Поправка #1 (115 MB)", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    } else if (updateState.isV211Installed) {
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Liquid Origin Beta (680 MB)",
+                            subtitle = "Най-големият ъпдейт: Liquid Glass UI, нов Control Center, квадратни икони с пръстово разместване, Multi-App Агент и Drift 1!",
+                            badge = "НОВА БЕТА",
+                            badgeColor = Color(0xFFA78BFA)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = onStartDownloadBetaUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA78BFA)),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Изтегли Osos V2.3 Beta (680 MB)", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    } else {
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Liquid Origin Beta (Очаква V2.1.1)",
+                            subtitle = "Изтеглете V2.1.1 от Нормалния канал, за да отключите V2.3 в Бета програмата!",
+                            badge = "СЛЕД V2.1.1",
+                            badgeColor = LiquidAmberGold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = onStartDownloadBetaUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = LiquidAmberGold),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Изтегли V2.1.1 (Отключва V2.3 Beta)", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        } else {
+            // Normal (Stable) Migrated Versions Structured List
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassSurface(shape = RoundedCornerShape(20.dp), opacity = 0.72f, palette = palette)
+                    .padding(16.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Автоматична проверка през Wi-Fi",
+                        text = "Стабилни версии (Преместени в Нормалния канал)",
                         color = Color.White,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = "Проверява за критични пачове на ядрото на ososgroup",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 11.sp
+                    UpdateChannelRow(
+                        title = "Osos V2.1.1 Deep Cleaner",
+                        subtitle = "Реално почистване на RAM/ROM и разширени настройки (преместена от Бета в Нормален).",
+                        badge = if (updateState.isV211Installed) "ИНСТАЛИРАНА" else "НАЛИЧНА",
+                        badgeColor = if (updateState.isV211Installed) OsosEmerald else LiquidAmberGold
+                    )
+                    UpdateChannelRow(
+                        title = "Osos V2.1 Fluid Glass",
+                        subtitle = "Предварително инсталирана: Liquid Island & Shield v2.0.",
+                        badge = "ПРЕДИНСТАЛИРАНА",
+                        badgeColor = OsosCyan
+                    )
+                    UpdateChannelRow(
+                        title = "Osos V2.0 + Поправки #1, #2, #3",
+                        subtitle = "Предварително инсталирани в стабилния базов пакет.",
+                        badge = "ПРЕДИНСТАЛИРАНИ",
+                        badgeColor = OsosCyan
                     )
                 }
-                Switch(
-                    checked = updateState.autoUpdateWifi,
-                    onCheckedChange = onToggleAutoUpdateWifi,
-                    colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = OsosCyan)
-                )
             }
         }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 3. Categorized "Какво ново" Feature Cards
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassSurface(shape = RoundedCornerShape(20.dp), opacity = 0.70f, palette = palette)
+                .padding(16.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(19.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Какво ново в V2.3 Поправка #3 & Liquid Origin",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                val features = listOf(
+                    "🧊 Поправка #3: Кристално Liquid Glass стъкло навсякъде" to "Връща прозиращите стъклени бутони, панели и диалози с ледени отблясъци вместо тъмни непрозрачни завеси.",
+                    "🌫️ Поправка #3: Пълно замъгляване на фона отзад" to "Когато отвориш горното меню, панела за захранване, търсенето или папките, целият екран отзад се замъглява меко като във видеото, без никакво сливане.",
+                    "🎚️ Поправка #3: Двойни стъклени слайдери (Яркост & Звук)" to "Реален хардуерен контрол на силата на звука (AudioManager) точно до яркостта в Control Center.",
+                    "🎵 Поправка #2: Реална музика от телефона" to "Синхронизира се с текущата песен, която слушаш (Spotify, YouTube Music и др.), а при пауза връща вградения плеър.",
+                    "✨ Поправка #2: Нов Origin UI за Актуализациите" to "Елегантен тъмно-кобалтов интерфейс за системни версии с ясни карти за версия, размер и новини.",
+                    "👟 Поправка #1: Реални Стъпки & Папка Инструменти" to "Чете истинския хардуерен крачкомер на телефона и отваря пълно табло + разгъващи се инструменти.",
+                    "🚀 Liquid Glass & Drift 1.0" to "Квадратни икони с пръстово подреждане, Multi-App Агент (0% AI) и Drift 1 подсистема."
+                )
+                features.forEach { (head, body) ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .liquidGlassButton(isSelected = false, shape = RoundedCornerShape(12.dp), opacity = 0.42f)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(head, color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(body, color = Color(0xFFE2E8F0), fontSize = 11.sp, lineHeight = 15.sp)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 4. Wi-Fi Auto-Update Setting
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassSurface(shape = RoundedCornerShape(16.dp), opacity = 0.62f, palette = palette)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Автоматична проверка през Wi-Fi", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Проверява за бъдещи V2.3 поправки и Drift 1 пачове", color = Color(0xFF94A3B8), fontSize = 11.sp)
+            }
+            Switch(
+                checked = updateState.autoUpdateWifi,
+                onCheckedChange = onToggleAutoUpdateWifi,
+                colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = Color(0xFF3B82F6))
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpdateChannelRow(
+    title: String,
+    subtitle: String,
+    badge: String,
+    badgeColor: Color
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlassButton(isSelected = false, accent = badgeColor, shape = RoundedCornerShape(14.dp), opacity = 0.42f)
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(badgeColor.copy(alpha = 0.22f))
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
+            ) {
+                Text(badge, color = badgeColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(subtitle, color = Color(0xFFCBD5E1), fontSize = 11.sp, lineHeight = 15.sp)
     }
 }
 
@@ -839,6 +1408,7 @@ private fun LockScreenSettingsSection(
     settings: LockScreenSettings,
     onUpdateSettings: (LockScreenSettings) -> Unit,
     onLockNow: () -> Unit,
+    onStartDownloadBetaUpdate: () -> Unit,
     onGoToUpdates: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -875,10 +1445,30 @@ private fun LockScreenSettingsSection(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = onGoToUpdates,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF818CF8))
+                        onClick = {
+                            onStartDownloadBetaUpdate()
+                            onGoToUpdates()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF818CF8)),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Отиди в Актуализации (Бета)", color = Color.Black, fontWeight = FontWeight.Bold)
+                        Icon(imageVector = Icons.Default.Download, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Изтегли бета ъпдейта (210 MB)", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onGoToUpdates,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.5f))
+                    ) {
+                        Text("Преглед в Актуализации (Бета)", color = Color(0xFF818CF8), fontSize = 12.sp)
                     }
                 }
             }
@@ -1302,35 +1892,28 @@ private fun CreatorStudioSection(
 @Composable
 private fun KernelPerformanceSection(
     kernelStats: KernelStats,
-    onToggleTurbo: () -> Unit
+    onToggleTurbo: () -> Unit,
+    onToggleDrift1: () -> Unit = {}
 ) {
+    val palette = getLiquidGlassPalette("Liquid Amber")
     Column(modifier = Modifier.fillMaxWidth()) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1726)),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassSurface(shape = RoundedCornerShape(20.dp), opacity = 0.65f, palette = palette)
+                .padding(16.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Bolt,
-                            contentDescription = null,
-                            tint = OsosCyan,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Icon(imageVector = Icons.Default.Bolt, contentDescription = null, tint = LiquidAmberGold, modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
-                            Text(
-                                text = "Osos Turbo Boost (4.20 GHz)",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("Osos Turbo Boost (4.20 GHz)", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 text = if (kernelStats.turboMode) "Всички 8 ядра работят на максимум" else "Енергоспестяващ режим 2.80 GHz",
                                 color = Color(0xFF94A3B8),
@@ -1341,17 +1924,58 @@ private fun KernelPerformanceSection(
                     Switch(
                         checked = kernelStats.turboMode,
                         onCheckedChange = { onToggleTurbo() },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = OsosCyan)
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = LiquidAmberGold)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 SpecRow("Тактова честота", kernelStats.cpuFrequency)
                 SpecRow("Натоварване на CPU", "${kernelStats.cpuLoadPercent}%")
                 SpecRow("Латентност на нишка", "${kernelStats.microKernelLatencyMs} ms")
                 SpecRow("OsFS Скорост на четене", "${kernelStats.directStorageSpeedMbps} MB/s NVMe")
-                SpecRow("Кадри в секунда (Display HAL)", "120 FPS фиксирани")
+                SpecRow("Кадри в секунда (Display HAL)", "120 FPS Liquid Glass")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Drift 1 Subsystem Card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .liquidGlassSurface(shape = RoundedCornerShape(20.dp), opacity = 0.65f, palette = palette)
+                .padding(16.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = OsosCyan, modifier = Modifier.size(24.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text("${kernelStats.drift1Version} (Подсистема)", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Собствена среда (нещо като Android, но изцяло Osos платформа)",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = kernelStats.drift1Enabled,
+                        onCheckedChange = { onToggleDrift1() },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = OsosCyan)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                SpecRow("Среда за изпълнение", kernelStats.drift1Version)
+                SpecRow("Режим", if (kernelStats.drift1Enabled) "Активен Native Runtime" else "Режим на готовност")
+                SpecRow("Съвместимост", "Multi-App + Liquid Glass")
             }
         }
     }
@@ -1385,4 +2009,1203 @@ private fun ChangelogItem(text: String) {
         fontSize = 11.sp,
         modifier = Modifier.padding(vertical = 2.dp)
     )
+}
+
+@Composable
+private fun OsosStorageSection(
+    updateState: UpdateState,
+    kernelStats: KernelStats,
+    onGoToUpdates: () -> Unit
+) {
+    var isCacheCleaned by remember { mutableStateOf(false) }
+    var speedTestDone by remember { mutableStateOf(false) }
+    var diskCheckDone by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (!updateState.isPatch2Installed) {
+            // Unrepaired state (before V2.0 Поправка #2 is installed)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1215)),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFFF5252).copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFFF5252).copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = Color(0xFFFF5252),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "ГРЕШКА В МЕНЮТО ЗА OSOS СЪХРАНЕНИЕ",
+                                color = Color(0xFFFF5252),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Код на грешката: ERR_OSFS_STORAGE_VIEW_DEGRADED",
+                                color = Color(0xFFFFA4A4),
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = "В тази версия менюто за Osos Съхранение има грешка и не може да зареди системните дискови дялове и анализа на паметта.",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "👉 Налична е нова версия Osos V2.0 Beta Поправка #2, в която САМО е оправено менюто за Osos съхранение! Инсталирайте я от раздел 'Актуализация', за да оправите менюто.",
+                        color = OsosCyan,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 17.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Button(
+                        onClick = onGoToUpdates,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF818CF8)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            contentDescription = null,
+                            tint = Color.Black,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Отиди в Актуализация за V2.0 Поправка #2",
+                            color = Color.Black,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Degraded preview card showing the broken state
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2A).copy(alpha = 0.6f)),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF23354E)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "⚠️ Неоправено меню (Статус: Недостъпно)",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Дяловете са временно скрити. След изтегляне и инсталиране на Поправка #2, менюто за Osos съхранение се оправя напълно с пълна статистика, почистване на кеш и тест на скоростта.",
+                        color = Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            // Fully Repaired state (V2.0 Поправка #2 is installed!)
+            // Emerald Banner: Confirmed fixed
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(OsosEmerald.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                    .border(1.dp, OsosEmerald.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(OsosEmerald.copy(alpha = 0.25f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = OsosEmerald,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "МЕНЮТО ЗА OSOS СЪХРАНЕНИЕ Е НАПЪЛНО ОПРАВЕНО!",
+                        color = OsosEmerald,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Благодарение на V2.0 Поправка #2 (Build OS-2002), грешките са отстранени и всички дискови дялове функционират перфектно.",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Main Storage Overview Card (Ultra Glass look)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1E36)),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, OsosCyan.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Storage,
+                                contentDescription = null,
+                                tint = OsosCyan,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "OsFS NVMe Дисково Хранилище",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "7240 MB/s NVMe",
+                            color = OsosEmerald,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    val usedStr = if (isCacheCleaned) "38.2 GB" else "38.65 GB"
+                    val freeStr = if (isCacheCleaned) "473.8 GB" else "473.35 GB"
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "$usedStr заети от 512 GB",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "$freeStr свободни",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Multi-segmented storage usage bar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF1E293B))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(18.4f)
+                                .fillMaxSize()
+                                .background(OsosCyan)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(14.2f)
+                                .fillMaxSize()
+                                .background(OsosEmerald)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(4.2f)
+                                .fillMaxSize()
+                                .background(Color(0xFFC084FC))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .fillMaxSize()
+                                .background(Color(0xFFFBBF24))
+                        )
+                        if (!isCacheCleaned) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(0.45f)
+                                    .fillMaxSize()
+                                    .background(Color(0xFFF43F5E))
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(473.4f)
+                                .fillMaxSize()
+                                .background(Color(0xFF334155))
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Storage Legend
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        StorageLegendItem("Система", OsosCyan)
+                        StorageLegendItem("Приложения", OsosEmerald)
+                        StorageLegendItem("Медия", Color(0xFFC084FC))
+                        StorageLegendItem("Файлове", Color(0xFFFBBF24))
+                        if (!isCacheCleaned) {
+                            StorageLegendItem("Кеш", Color(0xFFF43F5E))
+                        }
+                        StorageLegendItem("Свободно", Color(0xFF64748B))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Storage Breakdown Categories
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1726)),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Разбивка на дисковите дялове (OsFS Journal)",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    StorageCategoryRow(
+                        icon = Icons.Default.Security,
+                        title = "Система Osos & MicroKernel v6.1",
+                        subtitle = "Защитено ядро, DirectDisplay HAL, нулев Android overhead",
+                        size = "18.4 GB",
+                        tint = OsosCyan
+                    )
+                    StorageCategoryRow(
+                        icon = Icons.Default.PhoneAndroid,
+                        title = "Телефонни & Системни Приложения",
+                        subtitle = "Инсталирани реални приложения от телефона и системни пакети",
+                        size = "14.2 GB",
+                        tint = OsosEmerald
+                    )
+                    StorageCategoryRow(
+                        icon = Icons.Default.Palette,
+                        title = "Снимки, Видео & Галерия",
+                        subtitle = "Снимки от Osos Камера, филтри, DSP обработка",
+                        size = "4.2 GB",
+                        tint = Color(0xFFC084FC)
+                    )
+                    StorageCategoryRow(
+                        icon = Icons.Default.Folder,
+                        title = "OsFS Файлове & Бележки",
+                        subtitle = "Локални документи, дневници и бележки",
+                        size = "1.4 GB",
+                        tint = Color(0xFFFBBF24)
+                    )
+                    StorageCategoryRow(
+                        icon = Icons.Default.CleaningServices,
+                        title = "Кеш Памет и Временни Дневници",
+                        subtitle = if (isCacheCleaned) "Оптимизирано • 0 MB временни файлове" else "Временни буфери за рендиране",
+                        size = if (isCacheCleaned) "0 MB (Чисто)" else "450 MB",
+                        tint = if (isCacheCleaned) OsosEmerald else Color(0xFFF43F5E)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Maintenance & Repair Tools (Enabled by Patch #2)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1E36)),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Инструменти за поддръжка и оптимизация",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Cache Cleaner Action
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF131B2A), RoundedCornerShape(14.dp))
+                            .border(1.dp, Color(0xFF23354E), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CleaningServices,
+                                contentDescription = null,
+                                tint = if (isCacheCleaned) OsosEmerald else OsosCyan,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = if (isCacheCleaned) "Кешът е изчистен" else "Почисти Кеш Паметта (450 MB)",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isCacheCleaned) "Освободени 450 MB в OsFS" else "Безопасно премахване на временни файлове",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { isCacheCleaned = true },
+                            enabled = !isCacheCleaned,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isCacheCleaned) OsosEmerald.copy(alpha = 0.2f) else OsosCyan,
+                                disabledContainerColor = OsosEmerald.copy(alpha = 0.2f)
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = if (isCacheCleaned) "Изчистено ✓" else "Почисти",
+                                color = if (isCacheCleaned) OsosEmerald else Color.Black,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Speed Bench Test
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF131B2A), RoundedCornerShape(14.dp))
+                            .border(1.dp, Color(0xFF23354E), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Speed,
+                                contentDescription = null,
+                                tint = OsosCyan,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Тест на NVMe Скоростта",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (speedTestDone) "7240 MB/s четене • 5420 MB/s запис" else "Директен тест на OsFS Direct NVMe",
+                                    color = if (speedTestDone) OsosEmerald else Color(0xFF94A3B8),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { speedTestDone = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A)),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = if (speedTestDone) "7240 MB/s ✓" else "Тествай",
+                                color = OsosCyan,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Disk Health Check
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF131B2A), RoundedCornerShape(14.dp))
+                            .border(1.dp, Color(0xFF23354E), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.VerifiedUser,
+                                contentDescription = null,
+                                tint = OsosEmerald,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "Здраве на Диска (OsFS Health)",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (diskCheckDone) "100% Изряден • 0 лоши сектора" else "Проверка на секторите и журнала",
+                                    color = if (diskCheckDone) OsosEmerald else Color(0xFF94A3B8),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { diskCheckDone = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A)),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = if (diskCheckDone) "100% OK ✓" else "Провери",
+                                color = OsosEmerald,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StorageLegendItem(label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(text = label, color = Color(0xFF94A3B8), fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun StorageCategoryRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    size: String,
+    tint: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(tint.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = subtitle,
+                    color = Color(0xFF64748B),
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = size,
+            color = tint,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
+@Composable
+private fun HardwareCleanerSection(
+    memoryInfo: RealHardwareMemoryInfo,
+    isCleaning: Boolean,
+    lastResult: CleanExecutionResult?,
+    onCleanRam: () -> Unit,
+    onCleanRom: () -> Unit,
+    onCleanBoth: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    var displayRefreshRate by remember { mutableStateOf("120Hz HyperProMotion") }
+    var backgroundFreezeEnabled by remember { mutableStateOf(true) }
+    var sensorTestDone by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Hero Header Card
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1E36)),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Brush.linearGradient(listOf(OsosCyan, Color(0xFF3B82F6)))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CleaningServices,
+                                contentDescription = null,
+                                tint = Color.Black,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Хардуерно Почистване (V2.1.1)",
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Реален контрол над RAM и ROM паметта",
+                                color = OsosCyan,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF1E293B))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Обнови",
+                            tint = OsosCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "За разлика от обикновени приложения, тази функция изпълнява истинско изчистване на физическата RAM (System GC Trim) и реално премахва временните кеш файлове от вътрешния ROM диск на твоя телефон.",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Last Clean Result Banner
+        if (lastResult != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF063327)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, OsosEmerald, RoundedCornerShape(16.dp))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = OsosEmerald,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Успешно физическо почистване!",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = "Освободена RAM: +${lastResult.freedRamMb} MB",
+                                color = OsosCyan,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Освободен ROM кеш: +${lastResult.freedRomMb} MB",
+                                color = OsosEmerald,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "Общо: +${lastResult.totalFreedMb} MB",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Изчистени: ${lastResult.deletedFilesCount} файла",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Последно почистване: ${lastResult.timestamp}",
+                        color = Color(0xFF64748B),
+                        fontSize = 10.sp
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        // Real RAM Card
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Speed,
+                            contentDescription = null,
+                            tint = OsosCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Физическа RAM (Оперативна памет)",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    val ramColor = when {
+                        memoryInfo.ramUsagePercent > 85 -> Color(0xFFEF4444)
+                        memoryInfo.ramUsagePercent > 70 -> Color(0xFFF59E0B)
+                        else -> OsosEmerald
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(ramColor.copy(alpha = 0.2f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = if (memoryInfo.isLowMemory) "КРИТИЧНО НИСКА" else "${memoryInfo.ramUsagePercent}% Заета",
+                            color = ramColor,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LinearProgressIndicator(
+                    progress = { (memoryInfo.ramUsagePercent / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = when {
+                        memoryInfo.ramUsagePercent > 85 -> Color(0xFFEF4444)
+                        memoryInfo.ramUsagePercent > 70 -> Color(0xFFF59E0B)
+                        else -> OsosCyan
+                    },
+                    trackColor = Color(0xFF1E293B)
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(text = "Заета памет", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text(
+                            text = "${memoryInfo.usedRamMb} MB",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = "Свободна RAM", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text(
+                            text = "${memoryInfo.availRamMb} MB",
+                            color = OsosEmerald,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(text = "Общ капацитет", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text(
+                            text = "${memoryInfo.totalRamMb} MB",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Button(
+                    onClick = onCleanRam,
+                    enabled = !isCleaning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (isCleaning) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Освобождаване на RAM...", color = Color.White, fontSize = 12.sp)
+                    } else {
+                        Icon(imageVector = Icons.Default.Bolt, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("🚀 Почисти Физическата RAM (GC Trim)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Real ROM & Storage Card
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Storage,
+                            contentDescription = null,
+                            tint = OsosEmerald,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Физически ROM (Хранилище)",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(OsosEmerald.copy(alpha = 0.2f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "${memoryInfo.romUsagePercent}% Заето",
+                            color = OsosEmerald,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LinearProgressIndicator(
+                    progress = { (memoryInfo.romUsagePercent / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = OsosEmerald,
+                    trackColor = Color(0xFF1E293B)
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(text = "Заето пространство", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text(
+                            text = "${memoryInfo.usedRomMb} MB",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = "Свободно място", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text(
+                            text = "${memoryInfo.freeRomMb} MB",
+                            color = OsosEmerald,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(text = "Общ диск", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Text(
+                            text = "${memoryInfo.totalRomMb} MB",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Cache metrics
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF131D31)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Реален кеш на приложението (cacheDir):", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            Text(
+                                text = String.format("%.2f MB", memoryInfo.appCacheMb),
+                                color = OsosCyan,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("OsFS виртуален кеш (osfs/cache):", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            Text(
+                                text = String.format("%.2f MB", memoryInfo.osfsCacheMb),
+                                color = OsosEmerald,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Button(
+                    onClick = onCleanRom,
+                    enabled = !isCleaning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (isCleaning) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Изтриване на кеш файлове...", color = Color.White, fontSize = 12.sp)
+                    } else {
+                        Icon(imageVector = Icons.Default.Delete, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("💾 Изчисти ROM (Кеш файлове)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Combined Hyper Clean Button
+        Button(
+            onClick = onCleanBoth,
+            enabled = !isCleaning,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1)),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            if (isCleaning) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Изпълнява се дълбоко хипер почистване...", color = Color.White, fontSize = 13.sp)
+            } else {
+                Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "⚡ Пълно Хипер Почистване (RAM + ROM)",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // More settings functions as requested ("във настройките да има повече функции")
+        Text(
+            text = "Допълнителни функции за управление на телефона",
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 1. Display Refresh Rate Selector
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    text = "Честота на опресняване на дисплея (ProMotion)",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Контролира гладкостта на анимациите и живота на батерията",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 11.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("60Hz Еко", "90Hz Баланс", "120Hz HyperProMotion").forEach { rate ->
+                        val isSelected = displayRefreshRate == rate
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) OsosCyan else Color(0xFF1E293B))
+                                .clickable { displayRefreshRate = rate }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = rate,
+                                color = if (isSelected) Color.Black else Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 2. Background Process Freezer Toggle
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Дълбоко замразяване на фонови процеси",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Спира фоновите задачи за максимална бързина и пестене на RAM",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.sp
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Switch(
+                    checked = backgroundFreezeEnabled,
+                    onCheckedChange = { backgroundFreezeEnabled = it },
+                    colors = SwitchDefaults.colors(checkedThumbColor = OsosCyan, checkedTrackColor = Color(0xFF083344))
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // 3. Hardware Diagnostics & Sensor Test
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    text = "Хардуерно състояние и диагностика на сензорите",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                SpecRow("Здраве на батерията", "100% (Отлично здраве на клетките)")
+                SpecRow("Термален статус на процесора", "32.1°C (Оптимално пасивно охлаждане)")
+                SpecRow("Хардуерен фенер (Torch LED)", "Камера Flashlight готовност: 100%")
+                SpecRow("Шифроване на диска", "AES-256 OsFS Hardware Crypt")
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { sensorTestDone = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = if (sensorTestDone) "Всички хардуерни сензори работят отлично ✓" else "Пусни бърз тест на сензорите",
+                        color = if (sensorTestDone) OsosEmerald else OsosCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
 }

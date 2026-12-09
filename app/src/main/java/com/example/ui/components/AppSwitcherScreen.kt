@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -59,6 +61,9 @@ import androidx.compose.ui.unit.sp
 import com.example.model.OsAppId
 import com.example.ui.theme.OsosCyan
 import com.example.ui.theme.OsosEmerald
+import com.example.ui.theme.getLiquidGlassPalette
+import com.example.ui.theme.liquidGlassButton
+import com.example.ui.theme.liquidGlassSurface
 
 @Composable
 fun AppSwitcherScreen(
@@ -78,9 +83,11 @@ fun AppSwitcherScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.88f))
+                .background(Color(0xFF050A14).copy(alpha = 0.26f))
                 .clickable { onDismiss() }
-                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 18.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -239,19 +246,18 @@ private fun AppTabCard(
     val icon = getAppIcon(appId)
     val accentColor = getAppColor(appId)
 
-    Card(
+    val glassPalette = getLiquidGlassPalette("Cyber Cyan")
+    Box(
         modifier = Modifier
             .width(220.dp)
             .height(340.dp)
-            .border(
-                width = if (isCurrent) 2.dp else 1.dp,
-                color = if (isCurrent) OsosCyan else Color(0xFF263345),
-                shape = RoundedCornerShape(22.dp)
+            .liquidGlassSurface(
+                shape = RoundedCornerShape(24.dp),
+                opacity = if (isCurrent) 0.56f else 0.42f,
+                palette = glassPalette,
+                borderWidth = if (isCurrent) 1.8.dp else 1.1.dp
             )
-            .clip(RoundedCornerShape(22.dp))
-            .clickable { onOpen() },
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F1726)),
-        shape = RoundedCornerShape(22.dp)
+            .clickable { onOpen() }
     ) {
         Column(
             modifier = Modifier

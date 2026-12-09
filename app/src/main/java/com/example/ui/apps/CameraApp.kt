@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -118,6 +119,8 @@ fun CameraApp(
 
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
 
+    var isCameraBound by remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -128,7 +131,10 @@ fun CameraApp(
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    val previewView = PreviewView(ctx)
+                    val previewView = PreviewView(ctx).apply {
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                        scaleType = PreviewView.ScaleType.FILL_CENTER
+                    }
                     val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
 
                     cameraProviderFuture.addListener({
@@ -138,9 +144,16 @@ fun CameraApp(
                                 it.surfaceProvider = previewView.surfaceProvider
                             }
 
-                            val cameraSelector = CameraSelector.Builder()
+                            val desiredSelector = CameraSelector.Builder()
                                 .requireLensFacing(lensFacing)
                                 .build()
+
+                            val cameraSelector = when {
+                                cameraProvider.hasCamera(desiredSelector) -> desiredSelector
+                                cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
+                                cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
+                                else -> desiredSelector
+                            }
 
                             cameraProvider.unbindAll()
                             cameraProvider.bindToLifecycle(
@@ -149,25 +162,35 @@ fun CameraApp(
                                 preview,
                                 imageCapture
                             )
+                            isCameraBound = true
                         } catch (e: Exception) {
                             e.printStackTrace()
+                            isCameraBound = false
                         }
                     }, ContextCompat.getMainExecutor(ctx))
 
                     previewView
                 },
-                update = {
-                    // Update camera lens facing when toggled
+                update = { previewView ->
+                    // Rebind camera with updated lens facing when toggled
                     val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
                     cameraProviderFuture.addListener({
                         try {
                             val cameraProvider = cameraProviderFuture.get()
                             val preview = Preview.Builder().build().also {
-                                it.surfaceProvider = it.surfaceProvider
+                                it.surfaceProvider = previewView.surfaceProvider
                             }
-                            val cameraSelector = CameraSelector.Builder()
+                            val desiredSelector = CameraSelector.Builder()
                                 .requireLensFacing(lensFacing)
                                 .build()
+
+                            val cameraSelector = when {
+                                cameraProvider.hasCamera(desiredSelector) -> desiredSelector
+                                cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
+                                cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
+                                else -> desiredSelector
+                            }
+
                             cameraProvider.unbindAll()
                             cameraProvider.bindToLifecycle(
                                 lifecycleOwner,
@@ -175,12 +198,19 @@ fun CameraApp(
                                 preview,
                                 imageCapture
                             )
+                            isCameraBound = true
                         } catch (e: Exception) {
-                            // Handled gracefully
+                            e.printStackTrace()
                         }
                     }, ContextCompat.getMainExecutor(context))
                 }
             )
+
+            // If camera sensor is initializing or running in emulator without physical sensor,
+            // show live viewfinder HUD so screen is never dead black
+            if (!isCameraBound) {
+                SimulatedCameraViewfinder(lensFacing = lensFacing)
+            }
         } else {
             // Fallback / Permission Request Box
             Box(
@@ -544,13 +574,86 @@ private fun LiveFilterOverlay(filter: FilterPreset) {
     }
 }
 
+@Composable
+private fun SimulatedCameraViewfinder(lensFacing: Int) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+                        listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))
+                    } else {
+                        listOf(Color(0xFF061826), Color(0xFF0B253A), Color(0xFF061826))
+                    }
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        // Grid lines (Rule of thirds)
+        Column(modifier = Modifier.fillMaxSize()) {
+            Spacer(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.15f)))
+            Spacer(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.15f)))
+            Spacer(modifier = Modifier.weight(1f))
+        }
+        Row(modifier = Modifier.fillMaxSize()) {
+            Spacer(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.fillMaxHeight().width(1.dp).background(Color.White.copy(alpha = 0.15f)))
+            Spacer(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.fillMaxHeight().width(1.dp).background(Color.White.copy(alpha = 0.15f)))
+            Spacer(modifier = Modifier.weight(1f))
+        }
+
+        // Center AF Reticle
+        Box(
+            modifier = Modifier
+                .size(68.dp)
+                .border(1.5.dp, OsosCyan.copy(alpha = 0.8f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .background(OsosCyan, CircleShape)
+            )
+        }
+
+        // Viewfinder DSP Live Telemetry
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 20.dp, bottom = 140.dp)
+                .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = if (lensFacing == CameraSelector.LENS_FACING_FRONT) "SELFIECAM • 32MP • f/2.0 • Osos DSP" else "MAIN SENSOR • 50MP OIS • f/1.8 • Osos DSP",
+                color = OsosCyan,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
 private fun imageProxyToBitmap(image: ImageProxy): Bitmap {
-    val planeProxy = image.planes[0]
-    val buffer: ByteBuffer = planeProxy.buffer
-    val bytes = ByteArray(buffer.remaining())
-    buffer.get(bytes)
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        ?: generateSimulatedBitmap(FilterPreset.NORMAL)
+    return try {
+        image.toBitmap()
+    } catch (e: Exception) {
+        try {
+            val planeProxy = image.planes[0]
+            val buffer: ByteBuffer = planeProxy.buffer
+            val bytes = ByteArray(buffer.remaining())
+            buffer.get(bytes)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?: generateSimulatedBitmap(FilterPreset.NORMAL)
+        } catch (e2: Exception) {
+            generateSimulatedBitmap(FilterPreset.NORMAL)
+        }
+    }
 }
 
 private fun generateSimulatedBitmap(filter: FilterPreset): Bitmap {
