@@ -1,13 +1,22 @@
-Osos OS — Liquid Origin (Android)
-Copyright © 2026 Stanislav Petkov (ososgroup). All Rights Reserved / Всички права запазени.
+# Osos OS — Liquid Origin (Android)
 
-⚠️ IMPORTANT (Code Rights): This project is proprietary closed-source software (All Rights Reserved), not open-source. Copying, modifying, republishing, or presenting this code—or parts of it—as one's own is prohibited. See the full terms in the LICENSE file.
+**Copyright © 2026 Stanislav Petkov (`ososgroup`). All Rights Reserved.**
 
-📦 Download the APK File (Android)
-The official compiled .apk file for installing on Android phones is published in the Releases section of this GitHub repository (GitHub does not store large build artifacts in the standard source code repository).
+> ⚠️ **IMPORTANT (Code Rights & License):**
+> This project is **proprietary, closed-license software (All Rights Reserved)** and is **NOT** open-source.
+> Copying, modifying, redistributing, republishing, or claiming this source code (or any part of it) as your own is strictly prohibited. See full terms in [`LICENSE`](./LICENSE).
 
-✨ Current Version: Osos V2.3 Beta Fix #4 (Build OS-2304)
-Liquid Glass UI & Frosted Blur: Crystal-clear glass with deep background blurring behind Control Center, the Power Panel, the app overview, and all dialogs.
-Smooth, Fast Animations: Springy iOS-style transitions when opening and closing apps, along with animated icons and menus.
-Single-Finger Shaking (Default: Disabled): An optional mode for shaking and rearranging icons with a single finger (enabled through Personalization or Settings → Display).
-Real System Modules: Hardware pedometer, actual RAM/ROM cleaning, real brightness and volume controls, hardware flashlight, and synchronization with the phone’s currently playing music.
+---
+
+## 📦 Download APK File (Android)
+
+The official compiled `.apk` package for installing on an Android device is published in the **[Releases](../../releases)** section of this GitHub repository (since large build artifacts are not stored directly inside the source tree).
+
+---
+
+## ✨ Current Version: Osos V2.3 Beta Patch #4 (Build OS-2304)
+
+- **Liquid Glass UI & Frosted Blur:** Crystalline translucent glass with smooth full-screen background blur behind Control Center, the Power Menu, App Switcher, and all dialogs.
+- **Smooth Fast Animations:** Snappy iOS-style spring transitions when opening and closing apps, pressing icons, and navigating menus.
+- **One-Finger App Jiggle (Default: Off):** Optional home-screen edit mode for jiggling icons and direct one-finger rearranging (can be enabled in *Screen Customizer* or *Settings → Screen*).
+- **Real System Modules:** Hardware step counter, real RAM/ROM cleaner, real brightness and media volume controls, hardware flashlight toggle, and live phone music synchronization.
