@@ -2,20 +2,32 @@ package com.example.ui.desktop
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -205,11 +217,34 @@ fun OsosDesktopScreen(
     var searchQuery by remember { mutableStateOf("") }
     var isSearchVisible by remember { mutableStateOf(false) }
 
-    // Drag-and-drop icon reordering state
+    // Drag-and-drop & 1-finger Jiggle icon reordering state
     var draggedKey by remember { mutableStateOf<String?>(null) }
     var dragStartRoot by remember { mutableStateOf(Offset.Zero) }
     var dragDelta by remember { mutableStateOf(Offset.Zero) }
     val cellBounds = remember { mutableStateMapOf<String, Rect>() }
+    var isJiggleEditMode by remember { mutableStateOf(false) }
+    var prevJiggleSetting by remember { mutableStateOf(widgetSettings.enableOneFingerJiggle) }
+
+    LaunchedEffect(widgetSettings.enableOneFingerJiggle) {
+        if (widgetSettings.enableOneFingerJiggle && !prevJiggleSetting) {
+            isJiggleEditMode = true
+        } else if (!widgetSettings.enableOneFingerJiggle) {
+            isJiggleEditMode = false
+        }
+        prevJiggleSetting = widgetSettings.enableOneFingerJiggle
+    }
+
+    val isJigglingActive = widgetSettings.enableOneFingerJiggle && (isJiggleEditMode || draggedKey != null)
+    val jiggleTransition = rememberInfiniteTransition(label = "desktop_jiggle_phase")
+    val jigglePhase by jiggleTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 280, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "jiggle_angle_phase"
+    )
 
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
@@ -303,17 +338,21 @@ fun OsosDesktopScreen(
     val isAnyDesktopDialogOpen = isCustomizerOpen || isStepsDialogOpen || isToolsExpandedOpen || isMusicExpandedOpen || isWeatherDialogOpen || isDriftDialogOpen
     val desktopModalBlur by animateDpAsState(
         targetValue = if (isAnyDesktopDialogOpen) 28.dp else 0.dp,
-        animationSpec = tween(220),
+        animationSpec = tween(170),
         label = "desktop_modal_blur"
     )
 
-    BackHandler(enabled = isAnyDesktopDialogOpen) {
-        isCustomizerOpen = false
-        isStepsDialogOpen = false
-        isToolsExpandedOpen = false
-        isMusicExpandedOpen = false
-        isWeatherDialogOpen = false
-        isDriftDialogOpen = false
+    BackHandler(enabled = isAnyDesktopDialogOpen || isJiggleEditMode) {
+        if (isAnyDesktopDialogOpen) {
+            isCustomizerOpen = false
+            isStepsDialogOpen = false
+            isToolsExpandedOpen = false
+            isMusicExpandedOpen = false
+            isWeatherDialogOpen = false
+            isDriftDialogOpen = false
+        } else {
+            isJiggleEditMode = false
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -382,6 +421,27 @@ fun OsosDesktopScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        if (widgetSettings.enableOneFingerJiggle) {
+                            Box(
+                                modifier = Modifier
+                                    .liquidGlassButton(
+                                        isSelected = isJiggleEditMode,
+                                        accent = OsosEmerald,
+                                        shape = RoundedCornerShape(11.dp)
+                                    )
+                                    .clickable { isJiggleEditMode = !isJiggleEditMode }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                                    .testTag("jiggle_mode_button")
+                            ) {
+                                Text(
+                                    text = if (isJiggleEditMode) "Готово ✓" else "☝️ Трепти",
+                                    color = if (isJiggleEditMode) Color.Black else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
                         IconButton(
                             onClick = { isCustomizerOpen = true },
                             modifier = Modifier
@@ -414,13 +474,18 @@ fun OsosDesktopScreen(
                     }
                 }
 
-                // Dragging indicator badge
-                AnimatedVisibility(visible = draggedKey != null) {
+                // Dragging / 1-Finger Jiggle indicator badge
+                AnimatedVisibility(
+                    visible = draggedKey != null || isJiggleEditMode,
+                    enter = fadeIn(tween(130)) + expandVertically(spring(dampingRatio = 0.82f, stiffness = 640f)),
+                    exit = fadeOut(tween(110)) + shrinkVertically(tween(130))
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .padding(top = 4.dp)
                             .liquidGlassButton(isSelected = true, accent = LiquidAmberGold, shape = RoundedCornerShape(12.dp))
+                            .clickable { if (draggedKey == null) isJiggleEditMode = false }
                             .padding(horizontal = 12.dp, vertical = 4.dp)
                     ) {
                         Icon(
@@ -431,9 +496,13 @@ fun OsosDesktopScreen(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Разместване с пръст — пусни върху нова позиция",
+                            text = if (draggedKey != null) {
+                                "Разместване с 1 пръст — пусни на желаното място"
+                            } else {
+                                "Иконите трептят — влачи с 1 пръст или натисни Готово"
+                            },
                             color = Color.Black,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -534,8 +603,8 @@ fun OsosDesktopScreen(
                 // Transparent Crystalline Liquid Glass Search Bar
                 AnimatedVisibility(
                     visible = isSearchVisible,
-                    enter = fadeIn(),
-                    exit = fadeOut()
+                    enter = fadeIn(tween(140)) + expandVertically(spring(dampingRatio = 0.84f, stiffness = 580f)),
+                    exit = fadeOut(tween(120)) + shrinkVertically(tween(140))
                 ) {
                     Column(
                         modifier = Modifier
@@ -763,7 +832,7 @@ fun OsosDesktopScreen(
                     Column(modifier = Modifier.fillMaxSize()) {
                         HorizontalPager(
                             state = pagerState,
-                            userScrollEnabled = draggedKey == null,
+                            userScrollEnabled = draggedKey == null && !isJiggleEditMode,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
@@ -777,17 +846,31 @@ fun OsosDesktopScreen(
                                     .padding(vertical = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                             ) {
-                                rows.forEach { rowItems ->
+                                rows.forEachIndexed { rowIdx, rowItems ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        rowItems.forEach { item ->
+                                        rowItems.forEachIndexed { colIdx, item ->
+                                            val itemIndex = rowIdx * 4 + colIdx
                                             val isDragging = draggedKey == item.key
                                             val scale by animateFloatAsState(
-                                                targetValue = if (isDragging) 1.16f else 1f,
+                                                targetValue = when {
+                                                    isDragging -> 1.15f
+                                                    isJigglingActive -> 0.96f
+                                                    else -> 1f
+                                                },
+                                                animationSpec = spring(
+                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                    stiffness = 700f
+                                                ),
                                                 label = "drag_scale"
                                             )
+                                            val wobbleRotation = if (isJigglingActive && !isDragging) {
+                                                kotlin.math.sin((jigglePhase + itemIndex * 1.15f).toDouble()).toFloat() * 2.7f
+                                            } else {
+                                                0f
+                                            }
                                             val currentSlotCenter = cellBounds[item.key]?.center
                                             val translation = if (isDragging && currentSlotCenter != null) {
                                                 (dragStartRoot + dragDelta) - currentSlotCenter
@@ -805,46 +888,72 @@ fun OsosDesktopScreen(
                                                     .graphicsLayer {
                                                         scaleX = scale
                                                         scaleY = scale
+                                                        rotationZ = wobbleRotation
                                                         translationX = translation.x
                                                         translationY = translation.y
                                                     }
-                                                    .pointerInput(item.key) {
-                                                        detectDragGesturesAfterLongPress(
-                                                            onDragStart = { localOffset ->
-                                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                                val startBounds = cellBounds[item.key]
-                                                                dragStartRoot = (startBounds?.topLeft ?: Offset.Zero) + localOffset
-                                                                dragDelta = Offset.Zero
-                                                                draggedKey = item.key
-                                                            },
-                                                            onDrag = { change, dragAmount ->
-                                                                change.consume()
-                                                                dragDelta += dragAmount
-                                                                val fingerRoot = dragStartRoot + dragDelta
-                                                                val hoveredEntry = cellBounds.entries.firstOrNull { entry ->
-                                                                    entry.key != item.key && entry.value.contains(fingerRoot)
-                                                                }
-                                                                if (hoveredEntry != null) {
-                                                                    val currentKeys = latestOrderedApps.map { it.key }.toMutableList()
-                                                                    val fromIdx = currentKeys.indexOf(item.key)
-                                                                    val toIdx = currentKeys.indexOf(hoveredEntry.key)
-                                                                    if (fromIdx >= 0 && toIdx >= 0 && fromIdx != toIdx) {
-                                                                        val moving = currentKeys.removeAt(fromIdx)
-                                                                        currentKeys.add(toIdx, moving)
-                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                        onUpdateAppOrder(currentKeys)
-                                                                    }
-                                                                }
-                                                            },
-                                                            onDragEnd = {
-                                                                draggedKey = null
-                                                                dragDelta = Offset.Zero
-                                                            },
-                                                            onDragCancel = {
-                                                                draggedKey = null
-                                                                dragDelta = Offset.Zero
+                                                    .pointerInput(item.key, widgetSettings.enableOneFingerJiggle, isJiggleEditMode) {
+                                                        val onStartMove: (Offset) -> Unit = { localOffset ->
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            if (widgetSettings.enableOneFingerJiggle) {
+                                                                isJiggleEditMode = true
                                                             }
-                                                        )
+                                                            val startBounds = cellBounds[item.key]
+                                                            dragStartRoot = (startBounds?.topLeft ?: Offset.Zero) + localOffset
+                                                            dragDelta = Offset.Zero
+                                                            draggedKey = item.key
+                                                        }
+                                                        val onMoveBy: (Offset) -> Unit = { dragAmount ->
+                                                            dragDelta += dragAmount
+                                                            val fingerRoot = dragStartRoot + dragDelta
+                                                            val hoveredEntry = cellBounds.entries.firstOrNull { entry ->
+                                                                entry.key != item.key && entry.value.contains(fingerRoot)
+                                                            }
+                                                            if (hoveredEntry != null) {
+                                                                val currentKeys = latestOrderedApps.map { it.key }.toMutableList()
+                                                                val fromIdx = currentKeys.indexOf(item.key)
+                                                                val toIdx = currentKeys.indexOf(hoveredEntry.key)
+                                                                if (fromIdx >= 0 && toIdx >= 0 && fromIdx != toIdx) {
+                                                                    val moving = currentKeys.removeAt(fromIdx)
+                                                                    currentKeys.add(toIdx, moving)
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    onUpdateAppOrder(currentKeys)
+                                                                }
+                                                            }
+                                                        }
+                                                        if (widgetSettings.enableOneFingerJiggle && isJiggleEditMode) {
+                                                            detectDragGestures(
+                                                                onDragStart = onStartMove,
+                                                                onDrag = { change, dragAmount ->
+                                                                    change.consume()
+                                                                    onMoveBy(dragAmount)
+                                                                },
+                                                                onDragEnd = {
+                                                                    draggedKey = null
+                                                                    dragDelta = Offset.Zero
+                                                                },
+                                                                onDragCancel = {
+                                                                    draggedKey = null
+                                                                    dragDelta = Offset.Zero
+                                                                }
+                                                            )
+                                                        } else {
+                                                            detectDragGesturesAfterLongPress(
+                                                                onDragStart = onStartMove,
+                                                                onDrag = { change, dragAmount ->
+                                                                    change.consume()
+                                                                    onMoveBy(dragAmount)
+                                                                },
+                                                                onDragEnd = {
+                                                                    draggedKey = null
+                                                                    dragDelta = Offset.Zero
+                                                                },
+                                                                onDragCancel = {
+                                                                    draggedKey = null
+                                                                    dragDelta = Offset.Zero
+                                                                }
+                                                            )
+                                                        }
                                                     },
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -852,15 +961,19 @@ fun OsosDesktopScreen(
                                                     is DesktopAppItem.OsosApp -> {
                                                         OsosSquareIconCell(
                                                             item = item,
-                                                            isDragging = isDragging,
-                                                            onClick = { onOpenApp(item.appId) }
+                                                            isDragging = isDragging || isJiggleEditMode,
+                                                            onClick = {
+                                                                if (!isJiggleEditMode) onOpenApp(item.appId)
+                                                            }
                                                         )
                                                     }
                                                     is DesktopAppItem.PhoneApp -> {
                                                         PhoneSquareIconCell(
                                                             item = item,
-                                                            isDragging = isDragging,
-                                                            onClick = { onLaunchPhoneApp(item.appInfo.packageName) }
+                                                            isDragging = isDragging || isJiggleEditMode,
+                                                            onClick = {
+                                                                if (!isJiggleEditMode) onLaunchPhoneApp(item.appInfo.packageName)
+                                                            }
                                                         )
                                                     }
                                                 }
@@ -1501,9 +1614,26 @@ private fun OsosSquareIconCell(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !isDragging) 0.89f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 850f),
+        label = "osos_icon_press"
+    )
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(enabled = !isDragging) { onClick() }
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = !isDragging
+            ) { onClick() }
     ) {
         Box(
             modifier = Modifier
@@ -1550,9 +1680,26 @@ private fun PhoneSquareIconCell(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !isDragging) 0.89f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 850f),
+        label = "phone_icon_press"
+    )
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(enabled = !isDragging) { onClick() }
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = !isDragging
+            ) { onClick() }
     ) {
         Box(
             modifier = Modifier
@@ -1604,13 +1751,25 @@ private fun DockSquareIconCell(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 850f),
+        label = "dock_icon_press"
+    )
+
     Box(
         modifier = Modifier
             .size(48.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(shape)
             .background(Brush.verticalGradient(listOf(item.gradientTop, item.gradientBottom)))
             .border(1.1.dp, Color.White.copy(alpha = 0.55f), shape)
-            .clickable { onClick() },
+            .clickable(interactionSource = interactionSource, indication = null) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(

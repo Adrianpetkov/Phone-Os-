@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -63,8 +64,11 @@ fun PowerMenuDialog(
 
     AnimatedVisibility(
         visible = isOpen,
-        enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220)),
-        exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.94f, animationSpec = tween(160))
+        enter = fadeIn(tween(145)) + scaleIn(
+            initialScale = 0.90f,
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 620f)
+        ),
+        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f, animationSpec = tween(135))
     ) {
         // Light frosted veil directly over the live 34dp Gaussian-blurred desktop/app
         Box(

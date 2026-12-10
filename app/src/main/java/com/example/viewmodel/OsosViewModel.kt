@@ -212,6 +212,19 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
                 "🔊 Реален плъзгач за Сила на звука в Control Center: Двойни стъклени контролери за Яркост и Звук (Media Volume)."
             )
         )
+
+        val V2_3_PATCH4_PACKAGE = SystemUpdatePackage(
+            version = "Osos V2.3 Beta Поправка #4 (Build OS-2304)",
+            sizeMb = 134,
+            releaseDate = "10.12.2026",
+            title = "Osos V2.3 Бета Поправка #4 — Плавни Бързи Анимации & 1-Пръст Трептене",
+            isBeta = true,
+            changelog = listOf(
+                "⚡ Плавни и бързи spring анимации при отваряне/затваряне на приложения (точно като iOS видео ефекта): мигновено разширяване от екрана и обратно!",
+                "☝️ Нова функция 'Затрепти с един пръст' (изключена по подразбиране): активирай я от Персонализация или Настройки -> Екран за трептящи икони и мигновено местене с 1 пръст.",
+                "✨ Оптимизирани 120Hz пружинни преходи за Control Center, търсенето, папките и диалозите."
+            )
+        )
     }
 
     val fsManager = OsosFileSystemManager(application.applicationContext)
@@ -359,6 +372,15 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
     fun updateDesktopWidgetSettings(settings: DesktopWidgetSettings) {
         _desktopWidgetSettings.value = settings
         persistenceManager.saveDesktopWidgetSettings(settings)
+    }
+
+    fun toggleOneFingerJiggle(enabled: Boolean) {
+        val updated = _desktopWidgetSettings.value.copy(enableOneFingerJiggle = enabled)
+        updateDesktopWidgetSettings(updated)
+        showNotification(
+            if (enabled) "Затрептяването с 1 пръст е включено (задръж или натисни ☝️ на екрана)"
+            else "Затрептяването с 1 пръст е изключено"
+        )
     }
 
     // Custom Desktop Icon Order (Hold & Drag Reordering)
@@ -2143,6 +2165,7 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
                 !_updateState.value.isV23Patch1Installed -> V2_3_PATCH1_PACKAGE
                 !_updateState.value.isV23Patch2Installed -> V2_3_PATCH2_PACKAGE
                 !_updateState.value.isV23Patch3Installed -> V2_3_PATCH3_PACKAGE
+                !_updateState.value.isV23Patch4Installed -> V2_3_PATCH4_PACKAGE
                 else -> null
             }
 
@@ -2166,7 +2189,7 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
                     checkStep = "",
                     lastChecked = now,
                     availableUpdate = null,
-                    statusMessage = "Системата работи с последната версия Osos V2.3 Бета Поправка #3 + Liquid Glass Blur & Drift 1.0."
+                    statusMessage = "Системата работи с последната версия Osos V2.3 Бета Поправка #4 + Бързи Анимации & 1-Пръст Трептене."
                 )
                 _updateState.value = updated
                 persistenceManager.saveUpdateState(updated)
@@ -2190,6 +2213,7 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
             !_updateState.value.isV23Patch1Installed -> V2_3_PATCH1_PACKAGE
             !_updateState.value.isV23Patch2Installed -> V2_3_PATCH2_PACKAGE
             !_updateState.value.isV23Patch3Installed -> V2_3_PATCH3_PACKAGE
+            !_updateState.value.isV23Patch4Installed -> V2_3_PATCH4_PACKAGE
             else -> _updateState.value.availableUpdate
         } ?: return
 
@@ -2307,7 +2331,15 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
         installJob?.cancel()
         installJob = viewModelScope.launch {
             val totalSeconds = 600
-            val steps = if (_updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #3") == true) {
+            val steps = if (_updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #4") == true) {
+                listOf(
+                    "[1/5] Инсталиране на двигателя за бързи пружинни анимации (120Hz Spring Motion)...",
+                    "[2/5] Калибриране на прехода при отваряне и затваряне на приложения...",
+                    "[3/5] Вграждане на функцията 'Затрепти с един пръст' (изключена по подразбиране)...",
+                    "[4/5] Фина настройка на папка Инструменти, Control Center и Search преходите...",
+                    "[5/5] Финализиране: Добре дошли в Osos V2.3 Бета Поправка #4 (Build OS-2304)!"
+                )
+            } else if (_updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #3") == true) {
                 listOf(
                     "[1/5] Възстановяване на кристалното прозрачно Liquid Glass стъкло навсякъде...",
                     "[2/5] Активиране на реално замъгляване на фона (Frosted Blur) зад Control Center...",
@@ -2422,23 +2454,25 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun finalizeUpdateInstallation() {
-        val isV23Patch3 = _updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #3") == true ||
-                (_updateState.value.isV23Patch2Installed && !_updateState.value.isV23Patch3Installed)
-        val isV23Patch2 = !isV23Patch3 && (_updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #2") == true ||
+        val isV23Patch4 = _updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #4") == true ||
+                (_updateState.value.isV23Patch3Installed && !_updateState.value.isV23Patch4Installed)
+        val isV23Patch3 = !isV23Patch4 && (_updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #3") == true ||
+                (_updateState.value.isV23Patch2Installed && !_updateState.value.isV23Patch3Installed))
+        val isV23Patch2 = !isV23Patch4 && !isV23Patch3 && (_updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #2") == true ||
                 (_updateState.value.isV23Patch1Installed && !_updateState.value.isV23Patch2Installed))
-        val isV23Patch1 = !isV23Patch3 && !isV23Patch2 && (_updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #1") == true ||
+        val isV23Patch1 = !isV23Patch4 && !isV23Patch3 && !isV23Patch2 && (_updateState.value.availableUpdate?.version?.contains("2.3 Beta Поправка #1") == true ||
                 (_updateState.value.isV23BetaInstalled && !_updateState.value.isV23Patch1Installed))
-        val isV23 = !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && (_updateState.value.availableUpdate?.version?.contains("2.3") == true ||
+        val isV23 = !isV23Patch4 && !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && (_updateState.value.availableUpdate?.version?.contains("2.3") == true ||
                 (_updateState.value.isV211Installed && !_updateState.value.isV23BetaInstalled))
-        val isV211 = !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && (_updateState.value.availableUpdate?.version?.contains("2.1.1") == true ||
+        val isV211 = !isV23Patch4 && !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && (_updateState.value.availableUpdate?.version?.contains("2.1.1") == true ||
                 (_updateState.value.isV21BetaInstalled && !_updateState.value.isV211Installed))
-        val isV21 = !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && !isV211 && (_updateState.value.availableUpdate?.version?.contains("2.1") == true ||
+        val isV21 = !isV23Patch4 && !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && !isV211 && (_updateState.value.availableUpdate?.version?.contains("2.1") == true ||
                 (_updateState.value.isPatch3Installed && !_updateState.value.isV21BetaInstalled))
-        val isPatch3 = !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && !isV211 && !isV21 && (_updateState.value.availableUpdate?.version?.contains("Поправка #3") == true ||
+        val isPatch3 = !isV23Patch4 && !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && !isV211 && !isV21 && (_updateState.value.availableUpdate?.version?.contains("Поправка #3") == true ||
                 (_updateState.value.isPatch2Installed && !_updateState.value.isPatch3Installed))
-        val isPatch2 = !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && !isV211 && !isV21 && !isPatch3 && (_updateState.value.availableUpdate?.version?.contains("Поправка #2") == true ||
+        val isPatch2 = !isV23Patch4 && !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && !isV211 && !isV21 && !isPatch3 && (_updateState.value.availableUpdate?.version?.contains("Поправка #2") == true ||
                 (_updateState.value.isPatch1Installed && !_updateState.value.isPatch2Installed))
-        val isPatch1 = !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && !isV211 && !isV21 && !isPatch3 && !isPatch2 && (_updateState.value.availableUpdate?.version?.contains("Поправка #1") == true || _updateState.value.isBetaInstalled)
+        val isPatch1 = !isV23Patch4 && !isV23Patch3 && !isV23Patch2 && !isV23Patch1 && !isV23 && !isV211 && !isV21 && !isPatch3 && !isPatch2 && (_updateState.value.availableUpdate?.version?.contains("Поправка #1") == true || _updateState.value.isBetaInstalled)
 
         val newVersion: String
         val newBetaInstalled: Boolean
@@ -2451,10 +2485,26 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
         val newV23Patch1Installed: Boolean
         var newV23Patch2Installed = false
         var newV23Patch3Installed = false
+        var newV23Patch4Installed = false
         val nextUpdate: SystemUpdatePackage?
         val statusMsg: String
 
-        if (isV23Patch3) {
+        if (isV23Patch4) {
+            newVersion = "Osos V2.3 Поправка #4 (Build OS-2304)"
+            newBetaInstalled = true
+            newPatch1Installed = true
+            newPatch2Installed = true
+            newPatch3Installed = true
+            newV21BetaInstalled = true
+            newV211Installed = true
+            newV23BetaInstalled = true
+            newV23Patch1Installed = true
+            newV23Patch2Installed = true
+            newV23Patch3Installed = true
+            newV23Patch4Installed = true
+            nextUpdate = null
+            statusMsg = "Инсталирана е Osos V2.3 Бета Поправка #4! Плавните бързи анимации са активни, а 'Затрепти с един пръст' ви очаква в Персонализация (изключена по подразбиране)."
+        } else if (isV23Patch3) {
             newVersion = "Osos V2.3 Поправка #3 (Build OS-2303)"
             newBetaInstalled = true
             newPatch1Installed = true
@@ -2466,8 +2516,8 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
             newV23Patch1Installed = true
             newV23Patch2Installed = true
             newV23Patch3Installed = true
-            nextUpdate = null
-            statusMsg = "Инсталирана е Osos V2.3 Бета Поправка #3! Кристалното Liquid Glass стъкло и замъгляването на фона (Frosted Blur) са активни навсякъде!"
+            nextUpdate = V2_3_PATCH4_PACKAGE
+            statusMsg = "Инсталирана е Osos V2.3 Бета Поправка #3! Налична е нова V2.3 Бета Поправка #4 (Бързи анимации & 1-пръст трептене)!"
         } else if (isV23Patch2) {
             newVersion = "Osos V2.3 Поправка #2 (Build OS-2302)"
             newBetaInstalled = true
@@ -2594,6 +2644,7 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
             isV23Patch1Installed = newV23Patch1Installed,
             isV23Patch2Installed = newV23Patch2Installed,
             isV23Patch3Installed = newV23Patch3Installed,
+            isV23Patch4Installed = newV23Patch4Installed,
             hasLockScreenFeature = true,
             currentVersion = newVersion,
             securityPatch = "Osos Shield v2.0 + Drift 1.0",
@@ -2624,6 +2675,8 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
             _powerState.value = OsPowerState.LOCK_SCREEN
             showNotification(
                 when {
+                    isV23Patch4 -> "Osos V2.3 Поправка #4 е инсталирана!"
+                    isV23Patch3 -> "Osos V2.3 Поправка #3 е инсталирана!"
                     isV23Patch2 -> "Osos V2.3 Поправка #2 е инсталирана!"
                     isV23Patch1 -> "Osos V2.3 Поправка #1 е инсталирана!"
                     isV23 -> "Добре дошли в Osos V2.3! Налична е Поправка #1!"
@@ -2636,6 +2689,8 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
             _powerState.value = OsPowerState.DESKTOP
             showNotification(
                 when {
+                    isV23Patch4 -> "Osos V2.3 Поправка #4 е активна!"
+                    isV23Patch3 -> "Osos V2.3 Поправка #3 е активна!"
                     isV23Patch2 -> "Osos V2.3 Поправка #2 е активна!"
                     isV23Patch1 -> "Osos V2.3 Поправка #1 е активна!"
                     isV23 -> "Osos V2.3 Liquid Origin Beta + Drift 1 е активна!"
@@ -2658,6 +2713,7 @@ class OsosViewModel(application: Application) : AndroidViewModel(application) {
             !_updateState.value.isV23Patch1Installed -> V2_3_PATCH1_PACKAGE
             !_updateState.value.isV23Patch2Installed -> V2_3_PATCH2_PACKAGE
             !_updateState.value.isV23Patch3Installed -> V2_3_PATCH3_PACKAGE
+            !_updateState.value.isV23Patch4Installed -> V2_3_PATCH4_PACKAGE
             else -> null
         }
         val updated = _updateState.value.copy(

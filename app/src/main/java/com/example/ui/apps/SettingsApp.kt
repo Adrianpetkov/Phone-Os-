@@ -116,6 +116,8 @@ fun SettingsApp(
     onRebootToInstall: () -> Unit,
     onToggleBetaProgram: (Boolean) -> Unit,
     onUpdateLockScreenSettings: (LockScreenSettings) -> Unit,
+    oneFingerJiggleEnabled: Boolean = false,
+    onToggleOneFingerJiggle: (Boolean) -> Unit = {},
     onLockScreenNow: () -> Unit,
     onAddCreatorItem: (String, String, String) -> Unit,
     onDeleteCreatorItem: (String) -> Unit,
@@ -242,6 +244,8 @@ fun SettingsApp(
             2 -> LockScreenSettingsSection(
                 hasFeature = true,
                 settings = lockScreenSettings,
+                oneFingerJiggleEnabled = oneFingerJiggleEnabled,
+                onToggleOneFingerJiggle = onToggleOneFingerJiggle,
                 onUpdateSettings = onUpdateLockScreenSettings,
                 onLockNow = onLockScreenNow,
                 onStartDownloadBetaUpdate = onStartDownloadBetaUpdate,
@@ -737,7 +741,8 @@ private fun SystemUpdatesSection(
     val palette = getLiquidGlassPalette("Liquid Blue")
 
     val displayBuildName = when {
-        updateState.hasAvailableUpdate -> updateState.availableUpdate?.version?.substringAfter("Build ")?.substringBefore(")") ?: "OS-2303"
+        updateState.hasAvailableUpdate -> updateState.availableUpdate?.version?.substringAfter("Build ")?.substringBefore(")") ?: "OS-2304"
+        updateState.isV23Patch4Installed -> "OS-2304 • Patch #4"
         updateState.isV23Patch3Installed -> "OS-2303 • Patch #3"
         updateState.isV23Patch2Installed -> "OS-2302 • Patch #2"
         updateState.isV23Patch1Installed -> "OS-2301 • Patch #1"
@@ -747,9 +752,9 @@ private fun SystemUpdatesSection(
     }
 
     val displaySizeText = when {
-        updateState.hasAvailableUpdate -> "${updateState.availableUpdate?.sizeMb ?: 162} MB"
-        updateState.isV23Patch3Installed -> "Инсталирана (Актуална)"
-        else -> "162 MB"
+        updateState.hasAvailableUpdate -> "${updateState.availableUpdate?.sizeMb ?: 134} MB"
+        updateState.isV23Patch4Installed -> "Инсталирана (Актуална)"
+        else -> "134 MB"
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -800,6 +805,7 @@ private fun SystemUpdatesSection(
                     ) {
                         Text(
                             text = when {
+                                updateState.isV23Patch4Installed -> "V2.3 ПОПРАВКА #4"
                                 updateState.isV23Patch3Installed -> "V2.3 ПОПРАВКА #3"
                                 updateState.isV23Patch2Installed -> "V2.3 ПОПРАВКА #2"
                                 updateState.isV23Patch1Installed -> "V2.3 ПОПРАВКА #1"
@@ -1124,24 +1130,51 @@ private fun SystemUpdatesSection(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    if (updateState.isV23Patch3Installed) {
+                    if (updateState.isV23Patch4Installed) {
                         UpdateChannelRow(
-                            title = "Osos V2.3 Beta Поправка #3 (Build OS-2303)",
-                            subtitle = "Инсталирана! Кристално прозиращо Liquid Glass стъкло с дълбоко замъгляване на фона зад горното меню, диалозите и двойните слайдери Яркост & Звук!",
+                            title = "Osos V2.3 Beta Поправка #4 (Build OS-2304)",
+                            subtitle = "Инсталирана! Бързи плавни iOS spring анимации при отваряне/затваряне на приложения + опция 'Затрепти с един пръст' (изключена по подразбиране).",
                             badge = "АКТИВНА",
                             badgeColor = OsosEmerald
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         UpdateChannelRow(
-                            title = "Osos V2.3 Beta Поправка #2 (Build OS-2302)",
-                            subtitle = "Liquid Glass търсене, Origin UI за Актуализация и синхронизация с реалната песен на телефона.",
+                            title = "Osos V2.3 Beta Поправка #3 (Build OS-2303)",
+                            subtitle = "Кристално прозиращо Liquid Glass стъкло и замъгляване на фона навсякъде.",
                             badge = "ИНСТАЛИРАНА",
                             badgeColor = OsosCyan
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         UpdateChannelRow(
-                            title = "Osos V2.3 Beta Поправка #1 (Build OS-2301)",
-                            subtitle = "Реален крачкомер и табло за Стъпки, отваряща се папка Инструменти & Време.",
+                            title = "Osos V2.3 Beta Поправка #2 (Build OS-2302)",
+                            subtitle = "Liquid Glass търсене, Origin UI за Актуализация и реална музика.",
+                            badge = "ИНСТАЛИРАНА",
+                            badgeColor = OsosCyan
+                        )
+                    } else if (updateState.isV23Patch3Installed) {
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #4 (134 MB)",
+                            subtitle = "Плавни бързи анимации при отваряне и затваряне на приложения като на видеото + функция 'Затрепти с един пръст' (изключена по подразбиране)!",
+                            badge = "НОВА ПОПРАВКА #4",
+                            badgeColor = Color(0xFF38BDF8)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = onStartDownloadBetaUpdate,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D6BFF)),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Изтегли V2.3 Поправка #4 (134 MB)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        UpdateChannelRow(
+                            title = "Osos V2.3 Beta Поправка #3 (Build OS-2303)",
+                            subtitle = "Кристално прозиращо Liquid Glass стъкло и замъгляване на фона навсякъде.",
                             badge = "ИНСТАЛИРАНА",
                             badgeColor = OsosCyan
                         )
@@ -1306,7 +1339,7 @@ private fun SystemUpdatesSection(
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(19.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Какво ново в V2.3 Поправка #3 & Liquid Origin",
+                        text = "Какво ново в V2.3 Поправка #4 & Liquid Origin",
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
@@ -1314,13 +1347,12 @@ private fun SystemUpdatesSection(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 val features = listOf(
-                    "🧊 Поправка #3: Кристално Liquid Glass стъкло навсякъде" to "Връща прозиращите стъклени бутони, панели и диалози с ледени отблясъци вместо тъмни непрозрачни завеси.",
-                    "🌫️ Поправка #3: Пълно замъгляване на фона отзад" to "Когато отвориш горното меню, панела за захранване, търсенето или папките, целият екран отзад се замъглява меко като във видеото, без никакво сливане.",
+                    "⚡ Поправка #4: Плавни бързи анимации (като видеото)" to "Светкавични spring анимации при отваряне/затваряне на приложения, натискане на икони, Control Center и Search.",
+                    "☝️ Поправка #4: Затрепти с един пръст (Подразбиране: Изкл.)" to "Включи функцията от Персонализация или Настройки -> Екран, за да трептят иконите и да ги местиш мигновено с 1 пръст.",
+                    "🧊 Поправка #3: Кристално Liquid Glass стъкло & Frosted Blur" to "Прозиращи стъклени бутони и пълно замъгляване на фона зад горното меню, захранването и диалозите.",
                     "🎚️ Поправка #3: Двойни стъклени слайдери (Яркост & Звук)" to "Реален хардуерен контрол на силата на звука (AudioManager) точно до яркостта в Control Center.",
-                    "🎵 Поправка #2: Реална музика от телефона" to "Синхронизира се с текущата песен, която слушаш (Spotify, YouTube Music и др.), а при пауза връща вградения плеър.",
-                    "✨ Поправка #2: Нов Origin UI за Актуализациите" to "Елегантен тъмно-кобалтов интерфейс за системни версии с ясни карти за версия, размер и новини.",
-                    "👟 Поправка #1: Реални Стъпки & Папка Инструменти" to "Чете истинския хардуерен крачкомер на телефона и отваря пълно табло + разгъващи се инструменти.",
-                    "🚀 Liquid Glass & Drift 1.0" to "Квадратни икони с пръстово подреждане, Multi-App Агент (0% AI) и Drift 1 подсистема."
+                    "🎵 Поправка #2: Реална музика & Нов Origin UI" to "Синхронизация с истинската песен на телефона и тъмно-кобалтов интерфейс за системни версии.",
+                    "👟 Поправка #1: Реални Стъпки & Папка Инструменти" to "Чете истинския хардуерен крачкомер на телефона и отваря пълно табло + разгъващи се инструменти."
                 )
                 features.forEach { (head, body) ->
                     Column(
@@ -1406,6 +1438,8 @@ private fun UpdateChannelRow(
 private fun LockScreenSettingsSection(
     hasFeature: Boolean,
     settings: LockScreenSettings,
+    oneFingerJiggleEnabled: Boolean,
+    onToggleOneFingerJiggle: (Boolean) -> Unit,
     onUpdateSettings: (LockScreenSettings) -> Unit,
     onLockNow: () -> Unit,
     onStartDownloadBetaUpdate: () -> Unit,
@@ -1577,6 +1611,29 @@ private fun LockScreenSettingsSection(
                         checked = settings.showWeather,
                         onCheckedChange = { onUpdateSettings(settings.copy(showWeather = it)) },
                         colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = OsosCyan)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // One-Finger Jiggle Mode Toggle (Disabled by default)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, tint = LiquidAmberGold, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text("Затрепти с един пръст (Приложения)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("По подразбиране е изключена • Бързо трептене и 1-пръст местене", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        }
+                    }
+                    Switch(
+                        checked = oneFingerJiggleEnabled,
+                        onCheckedChange = onToggleOneFingerJiggle,
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = LiquidAmberGold)
                     )
                 }
 

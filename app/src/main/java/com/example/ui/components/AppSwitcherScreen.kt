@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -77,8 +78,11 @@ fun AppSwitcherScreen(
 ) {
     AnimatedVisibility(
         visible = isOpen,
-        enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.92f),
-        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f)
+        enter = fadeIn(tween(145)) + scaleIn(
+            initialScale = 0.90f,
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 600f)
+        ),
+        exit = fadeOut(tween(125)) + scaleOut(targetScale = 0.91f, animationSpec = tween(140))
     ) {
         Box(
             modifier = Modifier

@@ -114,7 +114,8 @@ data class DesktopWidgetSettings(
     val wallpaperTheme: String = "Liquid Amber", // "Liquid Amber", "Origin Aurora", "Cyber Glass", "Classic Osos"
     val weatherCity: String = "София",
     val weatherTemp: String = "24°C",
-    val weatherCondition: String = "Слънчево"
+    val weatherCondition: String = "Слънчево",
+    val enableOneFingerJiggle: Boolean = false
 )
 
 data class ControlCenterSettings(
@@ -160,6 +161,7 @@ data class UpdateState(
     val isV23Patch1Installed: Boolean = false,
     val isV23Patch2Installed: Boolean = false,
     val isV23Patch3Installed: Boolean = false,
+    val isV23Patch4Installed: Boolean = false,
     val hasLockScreenFeature: Boolean = true
 ) {
     val hasAvailableUpdate: Boolean

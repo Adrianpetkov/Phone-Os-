@@ -87,6 +87,7 @@ fun ScreenCustomizerDialog(
     var showMusic by remember(settings) { mutableStateOf(settings.showMusicWidget) }
     var wallpaperTheme by remember(settings) { mutableStateOf(settings.wallpaperTheme) }
     var weatherCity by remember(settings) { mutableStateOf(settings.weatherCity) }
+    var enableOneFingerJiggle by remember(settings) { mutableStateOf(settings.enableOneFingerJiggle) }
 
     val palette = getLiquidGlassPalette("Liquid Amber")
 
@@ -343,6 +344,14 @@ fun ScreenCustomizerDialog(
                     onCheckedChange = { showDate = it }
                 )
 
+                WidgetToggleRow(
+                    icon = Icons.Default.Apps,
+                    label = "Затрепти с един пръст (Приложения)",
+                    sublabel = "Подразбиране: изключена • Трептене и 1-пръст местене",
+                    checked = enableOneFingerJiggle,
+                    onCheckedChange = { enableOneFingerJiggle = it }
+                )
+
                 if (showWeather) {
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
@@ -377,7 +386,8 @@ fun ScreenCustomizerDialog(
                             showStepsWidget = showSteps,
                             showMusicWidget = showMusic,
                             wallpaperTheme = wallpaperTheme,
-                            weatherCity = if (weatherCity.trim().isNotEmpty()) weatherCity.trim() else "София"
+                            weatherCity = if (weatherCity.trim().isNotEmpty()) weatherCity.trim() else "София",
+                            enableOneFingerJiggle = enableOneFingerJiggle
                         )
                         onSaveSettings(newSettings)
                         onDismiss()

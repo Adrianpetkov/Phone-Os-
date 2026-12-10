@@ -14,18 +14,23 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +50,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -272,9 +279,9 @@ class MainActivity : ComponentActivity() {
 
                     OsPowerState.DESKTOP -> {
                         val isAnyOverlayOpen = isQuickSettingsOpen || isRecentsOpen || isPowerMenuOpen || isAgentOpen || isLiquidIslandOpen
-                        val backdropBlur by androidx.compose.animation.core.animateDpAsState(
+                        val backdropBlur by animateDpAsState(
                             targetValue = if (isAnyOverlayOpen) 34.dp else 0.dp,
-                            animationSpec = tween(220),
+                            animationSpec = tween(165),
                             label = "osos_backdrop_blur"
                         )
 
@@ -349,13 +356,38 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         ) { paddingValues ->
+                            var lastRenderedApp by remember { mutableStateOf<OsAppId?>(currentApp) }
+                            if (currentApp != null) {
+                                lastRenderedApp = currentApp
+                            }
+
+                            val isAppOpen = currentApp != null
+                            val desktopScale by animateFloatAsState(
+                                targetValue = if (isAppOpen) 0.90f else 1f,
+                                animationSpec = spring(dampingRatio = 0.86f, stiffness = 580f),
+                                label = "desktop_app_zoom_scale"
+                            )
+                            val desktopAlpha by animateFloatAsState(
+                                targetValue = if (isAppOpen) 0.35f else 1f,
+                                animationSpec = tween(150),
+                                label = "desktop_app_zoom_alpha"
+                            )
+
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(paddingValues)
                             ) {
-                                // Background Desktop or Current Active App
-                                if (currentApp == null) {
+                                // Smoothly scaling Background Desktop Layer (always stays warm for zero-lag iOS open/close zoom)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            scaleX = desktopScale
+                                            scaleY = desktopScale
+                                            alpha = desktopAlpha
+                                        }
+                                ) {
                                     OsosDesktopScreen(
                                         kernelStats = kernelStats,
                                         installedPhoneApps = installedPhoneApps,
@@ -389,8 +421,31 @@ class MainActivity : ComponentActivity() {
                                         onOpenAgent = { viewModel.openAgent() },
                                         onOpenQuickSettings = { viewModel.toggleQuickSettings() }
                                     )
-                                } else {
-                                    when (currentApp!!) {
+                                }
+
+                                // Fast, Fluid iOS-style App Open & Close Zoom Transition
+                                AnimatedVisibility(
+                                    visible = isAppOpen,
+                                    enter = fadeIn(tween(115)) + scaleIn(
+                                        initialScale = 0.80f,
+                                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 640f)
+                                    ),
+                                    exit = fadeOut(tween(125)) + scaleOut(
+                                        targetScale = 0.82f,
+                                        animationSpec = tween(155, easing = FastOutSlowInEasing)
+                                    )
+                                ) {
+                                    val appToShow = currentApp ?: lastRenderedApp
+                                    if (appToShow != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null
+                                                ) {}
+                                        ) {
+                                            when (appToShow) {
                                         OsAppId.FILES -> {
                                             FilesApp(
                                                 currentPath = currentPath,
@@ -470,6 +525,8 @@ class MainActivity : ComponentActivity() {
                                                 onRebootToInstall = { viewModel.rebootToInstallUpdate() },
                                                 onToggleBetaProgram = { viewModel.toggleBetaProgram(it) },
                                                 onUpdateLockScreenSettings = { viewModel.updateLockScreenSettings(it) },
+                                                oneFingerJiggleEnabled = desktopWidgetSettings.enableOneFingerJiggle,
+                                                onToggleOneFingerJiggle = { viewModel.toggleOneFingerJiggle(it) },
                                                 onLockScreenNow = { viewModel.lockScreen() },
                                                 onAddCreatorItem = { title, cat, content ->
                                                     viewModel.addCreatorItem(title, cat, content)
@@ -514,13 +571,20 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                            }
+                    }
+                }
+            }
 
                             // Quick Settings Control Center Overlay (above blurred screen)
                             AnimatedVisibility(
                                 visible = isQuickSettingsOpen,
-                                enter = fadeIn(tween(220)) + slideInVertically(tween(240)) { -it / 5 },
-                                exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { -it / 5 }
+                                enter = fadeIn(tween(150)) + slideInVertically(
+                                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 580f)
+                                ) { -it / 5 } + scaleIn(
+                                    initialScale = 0.94f,
+                                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 580f)
+                                ),
+                                exit = fadeOut(tween(130)) + slideOutVertically(tween(150)) { -it / 6 }
                             ) {
                                 QuickSettingsDrawer(
                                     isOpen = isQuickSettingsOpen,

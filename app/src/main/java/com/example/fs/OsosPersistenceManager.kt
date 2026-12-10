@@ -55,6 +55,7 @@ class OsosPersistenceManager(private val context: Context, private val rootDir: 
         private const val KEY_V23_PATCH1_INSTALLED = "v23_patch1_installed"
         private const val KEY_V23_PATCH2_INSTALLED = "v23_patch2_installed"
         private const val KEY_V23_PATCH3_INSTALLED = "v23_patch3_installed"
+        private const val KEY_V23_PATCH4_INSTALLED = "v23_patch4_installed"
         private const val KEY_STEPS_TODAY = "steps_today_count"
         private const val KEY_STEPS_DATE = "steps_today_date"
         private const val KEY_STEPS_SENSOR_BASELINE = "steps_sensor_baseline"
@@ -73,6 +74,7 @@ class OsosPersistenceManager(private val context: Context, private val rootDir: 
         private const val KEY_DESKTOP_CITY = "desktop_weather_city"
         private const val KEY_DESKTOP_TEMP = "desktop_weather_temp"
         private const val KEY_DESKTOP_CONDITION = "desktop_weather_condition"
+        private const val KEY_DESKTOP_ONE_FINGER_JIGGLE = "desktop_one_finger_jiggle"
         private const val KEY_DESKTOP_APP_ORDER = "desktop_custom_app_order"
         private const val KEY_QUICK_TILES = "custom_quick_tiles"
         private const val KEY_CC_GLASS_THEME = "cc_glass_theme"
@@ -135,7 +137,8 @@ class OsosPersistenceManager(private val context: Context, private val rootDir: 
             wallpaperTheme = prefs.getString(KEY_DESKTOP_WALLPAPER_THEME, "Liquid Amber") ?: "Liquid Amber",
             weatherCity = prefs.getString(KEY_DESKTOP_CITY, "София") ?: "София",
             weatherTemp = prefs.getString(KEY_DESKTOP_TEMP, "24°C") ?: "24°C",
-            weatherCondition = prefs.getString(KEY_DESKTOP_CONDITION, "Слънчево") ?: "Слънчево"
+            weatherCondition = prefs.getString(KEY_DESKTOP_CONDITION, "Слънчево") ?: "Слънчево",
+            enableOneFingerJiggle = prefs.getBoolean(KEY_DESKTOP_ONE_FINGER_JIGGLE, false)
         )
     }
 
@@ -153,6 +156,7 @@ class OsosPersistenceManager(private val context: Context, private val rootDir: 
             .putString(KEY_DESKTOP_CITY, settings.weatherCity)
             .putString(KEY_DESKTOP_TEMP, settings.weatherTemp)
             .putString(KEY_DESKTOP_CONDITION, settings.weatherCondition)
+            .putBoolean(KEY_DESKTOP_ONE_FINGER_JIGGLE, settings.enableOneFingerJiggle)
             .apply()
         syncToSystemFile()
     }
@@ -312,8 +316,10 @@ class OsosPersistenceManager(private val context: Context, private val rootDir: 
         val isV23Patch1Installed = prefs.getBoolean(KEY_V23_PATCH1_INSTALLED, false)
         val isV23Patch2Installed = prefs.getBoolean(KEY_V23_PATCH2_INSTALLED, false)
         val isV23Patch3Installed = prefs.getBoolean(KEY_V23_PATCH3_INSTALLED, false)
+        val isV23Patch4Installed = prefs.getBoolean(KEY_V23_PATCH4_INSTALLED, false)
 
         val activeVersion = when {
+            isV23Patch4Installed -> "Osos V2.3 Поправка #4 (Build OS-2304)"
             isV23Patch3Installed -> "Osos V2.3 Поправка #3 (Build OS-2303)"
             isV23Patch2Installed -> "Osos V2.3 Поправка #2 (Build OS-2302)"
             isV23Patch1Installed -> "Osos V2.3 Поправка #1 (Build OS-2301)"
@@ -395,17 +401,31 @@ class OsosPersistenceManager(private val context: Context, private val rootDir: 
             )
         )
 
+        val v23Patch4Pkg = com.example.model.SystemUpdatePackage(
+            version = "Osos V2.3 Beta Поправка #4 (Build OS-2304)",
+            sizeMb = 134,
+            releaseDate = "10.12.2026",
+            title = "Osos V2.3 Бета Поправка #4 — Плавни Бързи Анимации & 1-Пръст Трептене",
+            isBeta = true,
+            changelog = listOf(
+                "⚡ Плавни и бързи spring анимации при отваряне/затваряне на приложения (точно като iOS видео ефекта): мигновено разширяване от екрана и обратно!",
+                "☝️ Нова функция 'Затрепти с един пръст' (изключена по подразбиране): активирай я от Персонализация или Настройки -> Екран за трептящи икони и мигновено местене с 1 пръст.",
+                "✨ Оптимизирани 120Hz пружинни преходи за Control Center, търсенето, папките и диалозите."
+            )
+        )
+
         val initialAvailable = when {
             !isV211Installed -> v211NormalPkg
             !isV23BetaInstalled -> v23BetaPkg
             !isV23Patch1Installed -> v23Patch1Pkg
             !isV23Patch2Installed -> v23Patch2Pkg
             !isV23Patch3Installed -> v23Patch3Pkg
+            !isV23Patch4Installed -> v23Patch4Pkg
             else -> null
         }
 
         return UpdateState(
-            lastChecked = prefs.getString(KEY_LAST_CHECKED, "Днес, 19:03") ?: "Днес, 19:03",
+            lastChecked = prefs.getString(KEY_LAST_CHECKED, "Днес, 13:28") ?: "Днес, 13:28",
             autoUpdateWifi = prefs.getBoolean(KEY_AUTO_UPDATE_WIFI, true),
             isInstalled = true,
             isDownloadedPendingInstall = pending,
@@ -424,10 +444,13 @@ class OsosPersistenceManager(private val context: Context, private val rootDir: 
             isV23Patch1Installed = isV23Patch1Installed,
             isV23Patch2Installed = isV23Patch2Installed,
             isV23Patch3Installed = isV23Patch3Installed,
+            isV23Patch4Installed = isV23Patch4Installed,
             hasLockScreenFeature = true,
             statusMessage = when {
+                isV23Patch4Installed ->
+                    "Osos V2.3 Бета Поправка #4 (Build OS-2304) е активна! Бързите плавни анимации и опцията за трептене с 1 пръст са готови."
                 isV23Patch3Installed ->
-                    "Osos V2.3 Бета Поправка #3 (Build OS-2303) е активна! Върнато кристално стъкло и плавно замъгляване на фона навсякъде."
+                    "Osos V2.3 Бета Поправка #3 е активна! Налична е нова Бета Поправка #4 (Бързи плавни анимации & 1-пръст трептене)!"
                 isV23Patch2Installed ->
                     "Osos V2.3 Бета Поправка #2 е активна! Налична е нова Бета Поправка #3 (Кристално стъкло + Frosted Blur навсякъде)!"
                 isV23Patch1Installed ->
@@ -461,6 +484,7 @@ class OsosPersistenceManager(private val context: Context, private val rootDir: 
             .putBoolean(KEY_V23_PATCH1_INSTALLED, state.isV23Patch1Installed)
             .putBoolean(KEY_V23_PATCH2_INSTALLED, state.isV23Patch2Installed)
             .putBoolean(KEY_V23_PATCH3_INSTALLED, state.isV23Patch3Installed)
+            .putBoolean(KEY_V23_PATCH4_INSTALLED, state.isV23Patch4Installed)
             .putString(KEY_CURRENT_VERSION, state.currentVersion)
             .putString(KEY_SECURITY_PATCH, state.securityPatch)
             .putBoolean(KEY_CREATOR_UNLOCKED, state.hasCreatorFeature)
