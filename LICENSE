@@ -1,0 +1,43 @@
+PROPRIETARY SOFTWARE LICENSE — ALL RIGHTS RESERVED
+ЛИЦЕНЗ ЗА СОБСТВЕНИЧЕСКИ СОФТУЕР — ВСИЧКИ ПРАВА ЗАПАЗЕНИ
+
+Copyright (c) 2026 Stanislav Petkov (ososgroup).
+All Rights Reserved. / Всички права запазени.
+
+1. OWNERSHIP / СОБСТВЕНОСТ
+This software, including all source code files, Kotlin/Jetpack Compose UI
+implementations, system modules, architecture, visual assets, branding
+("Osos OS", "Osos Phone", "Drift 1", "Osos Shield"), and compiled binary
+packages (.apk / .aab), is the exclusive intellectual property of
+Stanislav Petkov (ososgroup).
+
+2. RESTRICTIONS / ОГРАНИЧЕНИЯ (ЗАБРАНА ЗА ПРИСВОЯВАНЕ НА КОДА)
+Without prior explicit written permission from the copyright holder, NO person
+or entity may:
+  - Copy, reproduce, clone for redistribution, fork for republication, or
+    distribute the source code or any portion of it;
+  - Modify, adapt, translate, or create derivative works from this source code;
+  - Claim authorship, ownership, or present this code or application as their
+    own ("забранява се взимането, копирането или представянето на кода като свой");
+  - Sell, sublicense, rent, lease, or use this source code in commercial or
+    non-commercial third-party products;
+  - Decompile, reverse-engineer, repackage, or redistribute the compiled APK/AAB
+    under another name or package ID.
+
+3. PUBLIC REPOSITORY VISIBILITY / ПУБЛИЧНА ВИДИМОСТ В GITHUB
+Making this repository or compiled APK visible on GitHub is strictly for
+author portfolio demonstration and authorized testing of the official APK.
+Viewing the source code does NOT grant any open-source license (not MIT,
+Apache, GPL, or BSD) and grants NO right to reuse or copy the code.
+
+4. COMPILED APK USAGE / ИЗПОЛЗВАНЕ НА APK ФАЙЛА
+The official compiled APK provided by the author may be downloaded and installed
+solely for personal, non-commercial evaluation on an Android device, as-is,
+without warranty of any kind.
+
+5. ENFORCEMENT / ОТГОВОРНОСТ
+Unauthorized reproduction, distribution, or claiming of this codebase as
+your own constitutes copyright infringement under applicable international and
+Bulgarian copyright law (Закон за авторското право и сродните му права — ЗАПСП).
+
+Contact / Контакт: stanislavpetkov743@gmail.com
